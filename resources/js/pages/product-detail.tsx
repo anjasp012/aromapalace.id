@@ -536,7 +536,7 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                 )}
                             </div>
 
-                            {/* Floating Action Buttons: Love & Share (Matching Desktop rounded-md style) */}
+                            {/* Floating Action Buttons: Love, Share & Zoom */}
                             <div className="absolute top-3 right-3 flex flex-col gap-2 z-20">
                                 {!isAdmin && (
                                     <Button
@@ -544,12 +544,12 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                         size="icon"
                                         onClick={handleToggleWishlist}
                                         className={cn(
-                                            'rounded-md h-8 w-8 bg-background/90 backdrop-blur-xs border border-border/80 transition-colors shadow-none cursor-pointer',
+                                            'rounded-lg h-9 w-9 bg-background/90 backdrop-blur-xs border border-border/80 transition-colors shadow-xs cursor-pointer',
                                             isWishlisted ? 'text-rose-600' : 'text-muted-foreground hover:text-foreground'
                                         )}
                                         title={isWishlisted ? (isEn ? 'Remove from Wishlist' : 'Hapus dari Wishlist') : (isEn ? 'Save to Wishlist' : 'Simpan ke Wishlist')}
                                     >
-                                        <svg className={cn('w-4 h-4', isWishlisted ? 'fill-current' : '')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className={cn('w-4.5 h-4.5', isWishlisted ? 'fill-current' : '')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
                                         </svg>
                                     </Button>
@@ -559,18 +559,30 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                     variant="secondary"
                                     size="icon"
                                     onClick={handleShare}
-                                    className="rounded-md h-8 w-8 bg-background/90 backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-[#4A070B] transition-colors shadow-none cursor-pointer"
+                                    className="rounded-lg h-9 w-9 bg-background/90 backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-[#4A070B] transition-colors shadow-xs cursor-pointer"
                                     title={copiedShare ? (isEn ? 'Link Copied!' : 'Tautan Disalin!') : (isEn ? 'Share Fragrance' : 'Bagikan Wewangian')}
                                 >
                                     {copiedShare ? (
-                                        <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className="w-4.5 h-4.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                                         </svg>
                                     ) : (
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
                                         </svg>
                                     )}
+                                </Button>
+
+                                <Button
+                                    variant="secondary"
+                                    size="icon"
+                                    onClick={() => setLightboxOpen(true)}
+                                    className="rounded-xl h-10 w-10 bg-background/95 hover:bg-background backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-foreground shadow-md cursor-pointer"
+                                    title={isEn ? 'Zoom Image' : 'Perbesar Tampilan'}
+                                >
+                                    <svg className="w-5.5 h-5.5 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
+                                    </svg>
                                 </Button>
                             </div>
 
@@ -596,7 +608,10 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                         </div>
 
                         {/* DESKTOP GALLERY: Main Stage Image with Border & Zoom */}
-                        <div className="hidden sm:block relative aspect-square rounded-lg border border-border/80 bg-muted/30 overflow-hidden group shadow-none">
+                        <div
+                            className="hidden sm:block relative aspect-square rounded-lg border border-border/80 bg-muted/30 overflow-hidden group shadow-none cursor-zoom-in"
+                            onClick={() => setLightboxOpen(true)}
+                        >
                             {activeImage ? (
                                 <img
                                     src={activeImage}
@@ -637,14 +652,17 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                     <Button
                                         variant="secondary"
                                         size="icon"
-                                        onClick={handleToggleWishlist}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleToggleWishlist();
+                                        }}
                                         className={cn(
-                                            'rounded-md h-8 w-8 bg-background/90 backdrop-blur-xs border border-border/80 transition-colors shadow-none cursor-pointer',
+                                            'rounded-lg h-9 w-9 sm:h-10 sm:w-10 bg-background/90 backdrop-blur-xs border border-border/80 transition-colors shadow-xs cursor-pointer',
                                             isWishlisted ? 'text-rose-600' : 'text-muted-foreground hover:text-foreground'
                                         )}
                                         title={isWishlisted ? (isEn ? 'Remove from Wishlist' : 'Hapus dari Wishlist') : (isEn ? 'Save to Wishlist' : 'Simpan ke Wishlist')}
                                     >
-                                        <svg className={cn('w-4 h-4', isWishlisted ? 'fill-current' : '')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className={cn('w-4.5 h-4.5 sm:w-5 sm:h-5', isWishlisted ? 'fill-current' : '')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
                                         </svg>
                                     </Button>
@@ -653,16 +671,19 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                 <Button
                                     variant="secondary"
                                     size="icon"
-                                    onClick={handleShare}
-                                    className="rounded-md h-8 w-8 bg-background/90 backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-[#4A070B] transition-colors shadow-none cursor-pointer"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleShare();
+                                    }}
+                                    className="rounded-lg h-9 w-9 sm:h-10 sm:w-10 bg-background/90 backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-[#4A070B] transition-colors shadow-xs cursor-pointer"
                                     title={copiedShare ? (isEn ? 'Link Copied!' : 'Tautan Disalin!') : (isEn ? 'Share Fragrance' : 'Bagikan Wewangian')}
                                 >
                                     {copiedShare ? (
-                                        <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                                         </svg>
                                     ) : (
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className="w-4.5 h-4.5 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
                                         </svg>
                                     )}
@@ -671,12 +692,15 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                 <Button
                                     variant="secondary"
                                     size="icon"
-                                    onClick={() => setLightboxOpen(true)}
-                                    className="rounded-md h-8 w-8 bg-background/90 backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-foreground shadow-none cursor-pointer"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setLightboxOpen(true);
+                                    }}
+                                    className="rounded-xl h-11 w-11 sm:h-12 sm:w-12 bg-background/95 hover:bg-background backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-foreground hover:scale-105 transition-all shadow-md cursor-pointer"
                                     title={isEn ? 'Zoom Image' : 'Perbesar Tampilan'}
                                 >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
+                                    <svg className="w-6 h-6 sm:w-6.5 sm:h-6.5 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
                                     </svg>
                                 </Button>
                             </div>
