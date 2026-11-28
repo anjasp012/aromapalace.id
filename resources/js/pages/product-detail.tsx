@@ -19,7 +19,7 @@ import { cn, formatVolume, formatProductName } from '@/lib/utils';
 import { isNativeApp } from '@/lib/native-app';
 import { useTranslation, formatCategoryName } from '@/lib/i18n';
 import { getAdminUrl } from '@/lib/route-resolver';
-import { Check, ChevronLeft, ChevronRight, Loader2, Package } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Loader2, Package, X } from 'lucide-react';
 
 export interface FragranceReview {
     name: string;
@@ -536,7 +536,7 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                 )}
                             </div>
 
-                            {/* Floating Action Buttons: Love, Share & Zoom */}
+                            {/* Floating Action Buttons: Love & Share */}
                             <div className="absolute top-3 right-3 flex flex-col gap-2 z-20">
                                 {!isAdmin && (
                                     <Button
@@ -571,18 +571,6 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
                                         </svg>
                                     )}
-                                </Button>
-
-                                <Button
-                                    variant="secondary"
-                                    size="icon"
-                                    onClick={() => setLightboxOpen(true)}
-                                    className="rounded-md h-8 w-8 bg-background/90 backdrop-blur-xs border border-border/80 text-muted-foreground hover:text-foreground shadow-none cursor-pointer"
-                                    title={isEn ? 'Zoom Image' : 'Perbesar Tampilan'}
-                                >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
-                                    </svg>
                                 </Button>
                             </div>
 
@@ -1111,21 +1099,31 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
             {/* LIGHTBOX DIALOG FOR MAIN IMAGE */}
             <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
                 <DialogContent
-                    className="w-[96vw] max-w-5xl md:max-w-6xl xl:max-w-7xl max-h-[95vh] p-3 sm:p-5 bg-background/98 backdrop-blur-md border border-border/80 rounded-2xl shadow-2xl flex flex-col gap-3 overflow-hidden outline-none sm:max-w-5xl md:max-w-6xl lg:max-w-7xl"
-                    showCloseButton={true}
+                    className="w-fit max-w-[94vw] max-h-[94vh] p-2 sm:p-2.5 bg-background/95 backdrop-blur-md border border-border/80 rounded-2xl shadow-2xl flex flex-col items-center justify-center gap-2 overflow-hidden outline-none sm:max-w-none"
+                    showCloseButton={false}
                 >
                     <DialogHeader className="sr-only">
                         <DialogTitle>{product.name} - {isEn ? 'Zoom Image' : 'Perbesar Tampilan'}</DialogTitle>
                         <DialogDescription>{product.name}</DialogDescription>
                     </DialogHeader>
 
-                    {/* Main Image Stage in Lightbox */}
-                    <div className="relative w-full h-[65vh] sm:h-[75vh] lg:h-[78vh] flex items-center justify-center bg-black/5 dark:bg-black/30 rounded-xl overflow-hidden select-none">
+                    {/* Main Image Stage in Lightbox - wraps image tightly */}
+                    <div className="relative inline-flex items-center justify-center max-w-full max-h-[82vh] rounded-xl overflow-hidden bg-black/5 dark:bg-black/30 select-none">
                         <img
                             src={activeImage}
                             alt={product.name}
-                            className="max-w-full max-h-full w-auto h-auto object-contain transition-all duration-300 drop-shadow-sm"
+                            className="max-h-[76vh] sm:max-h-[80vh] max-w-[90vw] sm:max-w-[80vw] w-auto h-auto object-contain transition-all duration-300 drop-shadow-sm block"
                         />
+
+                        {/* Close button inside image top-right */}
+                        <button
+                            type="button"
+                            onClick={() => setLightboxOpen(false)}
+                            className="absolute top-2.5 right-2.5 z-10 p-1.5 sm:p-2 rounded-full bg-background/80 hover:bg-background text-foreground shadow-md transition-transform hover:scale-110 cursor-pointer backdrop-blur-xs"
+                            aria-label={isEn ? 'Close' : 'Tutup'}
+                        >
+                            <X className="w-4 h-4 sm:w-5 sm:h-5" />
+                        </button>
 
                         {/* Navigation Arrows if multiple images */}
                         {images.length > 1 && (
@@ -1136,7 +1134,7 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                         e.stopPropagation();
                                         setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
                                     }}
-                                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2 sm:p-2.5 rounded-full bg-background/80 hover:bg-background text-foreground shadow-md transition-transform hover:scale-110 cursor-pointer backdrop-blur-xs"
+                                    className="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 p-1.5 sm:p-2 rounded-full bg-background/80 hover:bg-background text-foreground shadow-md transition-transform hover:scale-110 cursor-pointer backdrop-blur-xs"
                                     aria-label="Previous image"
                                 >
                                     <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1147,7 +1145,7 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                         e.stopPropagation();
                                         setActiveImageIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
                                     }}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 sm:p-2.5 rounded-full bg-background/80 hover:bg-background text-foreground shadow-md transition-transform hover:scale-110 cursor-pointer backdrop-blur-xs"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 p-1.5 sm:p-2 rounded-full bg-background/80 hover:bg-background text-foreground shadow-md transition-transform hover:scale-110 cursor-pointer backdrop-blur-xs"
                                     aria-label="Next image"
                                 >
                                     <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1157,7 +1155,7 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
 
                         {/* Image Counter Badge */}
                         {images.length > 1 && (
-                            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-background/85 backdrop-blur-xs text-xs font-semibold text-foreground border border-border/60 shadow-xs tracking-wider">
+                            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full bg-background/85 backdrop-blur-xs text-[11px] font-semibold text-foreground border border-border/60 shadow-xs tracking-wider">
                                 {activeImageIndex + 1} / {images.length}
                             </div>
                         )}
@@ -1165,14 +1163,14 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
 
                     {/* Thumbnail strip in Lightbox if multiple images */}
                     {images.length > 1 && (
-                        <div className="flex items-center justify-center gap-2 overflow-x-auto py-1 max-w-full">
+                        <div className="flex items-center justify-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
                             {images.map((imgUrl, idx) => (
                                 <button
                                     key={idx}
                                     type="button"
                                     onClick={() => setActiveImageIndex(idx)}
                                     className={cn(
-                                        'relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border transition-all shrink-0 cursor-pointer',
+                                        'relative w-10 h-10 sm:w-12 sm:h-12 rounded-lg overflow-hidden border transition-all shrink-0 cursor-pointer',
                                         activeImageIndex === idx
                                             ? 'border-[#4A070B] dark:border-[#E8D0BA] ring-2 ring-[#4A070B]/30 dark:ring-[#E8D0BA]/30 scale-105'
                                             : 'border-border/80 opacity-60 hover:opacity-100 hover:border-foreground/40'
