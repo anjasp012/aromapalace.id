@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useEcho } from '@laravel/echo-react';
 import AnimatedWaitingDots from '@/components/AnimatedWaitingDots';
+import { useTranslation } from '@/lib/i18n';
 import {
     Dialog,
     DialogContent,
@@ -57,12 +58,7 @@ interface TrackingModalProps {
     initialData?: Partial<TrackingData> | null;
 }
 
-const MONTHS_ID = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-];
-
-function formatDateIndo(dateStr?: string | null): string {
+function formatTrackingDate(dateStr?: string | null, isEn = false): string {
     if (!dateStr) return '';
     try {
         // Support both ISO strings ("2026-10-25T11:30:00Z") and standard timestamps ("2026-08-07 13:49")
@@ -71,15 +67,17 @@ function formatDateIndo(dateStr?: string | null): string {
         const d = isNaN(parsedDate.getTime()) ? new Date(dateStr.replace(' ', 'T')) : parsedDate;
         if (isNaN(d.getTime())) return dateStr;
 
-        const datePart = d.toLocaleDateString('id-ID', {
+        const locale = isEn ? 'en-US' : 'id-ID';
+        const datePart = d.toLocaleDateString(locale, {
             day: '2-digit',
             month: 'long',
             year: 'numeric',
             timeZone: 'Asia/Jakarta',
         });
-        const timePart = d.toLocaleTimeString('id-ID', {
+        const timePart = d.toLocaleTimeString(locale, {
             hour: '2-digit',
             minute: '2-digit',
+            hour12: false,
             timeZone: 'Asia/Jakarta',
         });
 
@@ -135,6 +133,7 @@ export default function TrackingModal({
     orderNumber,
     initialData = null,
 }: TrackingModalProps) {
+    const { isEn } = useTranslation();
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState<TrackingData | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -154,7 +153,7 @@ export default function TrackingModal({
             setData({
                 awb: initialData.awb || lookupCode || '',
                 order_number: initialData.order_number,
-                courier: initialData.courier || 'Kurir Pengiriman',
+                courier: initialData.courier || (isEn ? 'Shipping Courier' : 'Kurir Pengiriman'),
                 courier_service: initialData.courier_service,
                 courier_logo: initialData.courier_logo,
                 sender: initialData.sender || { name: 'Aroma Palace Official' },
@@ -173,7 +172,7 @@ export default function TrackingModal({
         fetch(`/api/shipping/track/${encodeURIComponent(lookupCode)}`)
             .then((res) => {
                 if (!res.ok) {
-                    throw new Error('Data pelacakan belum tersedia.');
+                    throw new Error(isEn ? 'Tracking data is not available yet.' : 'Data pelacakan belum tersedia.');
                 }
                 return res.json();
             })
@@ -181,12 +180,12 @@ export default function TrackingModal({
                 if (resJson.status && resJson.data) {
                     setData(resJson.data);
                 } else if (!data) {
-                    setError(resJson.message || 'Data pelacakan belum tersedia.');
+                    setError(resJson.message || (isEn ? 'Tracking data is not available yet.' : 'Data pelacakan belum tersedia.'));
                 }
             })
             .catch((err) => {
                 if (!data || !data.histories || data.histories.length === 0) {
-                    setError(err.message || 'Gagal memuat informasi pelacakan.');
+                    setError(err.message || (isEn ? 'Failed to load tracking information.' : 'Gagal memuat informasi pelacakan.'));
                 }
             })
             .finally(() => {
@@ -256,10 +255,10 @@ export default function TrackingModal({
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
-    const displayCourier = data?.courier || initialData?.courier || 'Kurir Pengiriman';
+    const displayCourier = data?.courier || initialData?.courier || (isEn ? 'Shipping Courier' : 'Kurir Pengiriman');
     const courierLogoUrl = getCourierLogo(data?.courier_logo || initialData?.courier_logo, displayCourier);
     const displaySenderName = data?.sender?.name || initialData?.sender?.name || 'Aroma Palace Official';
-    const displayRecipientName = data?.recipient?.name || initialData?.recipient?.name || 'Penerima';
+    const displayRecipientName = data?.recipient?.name || initialData?.recipient?.name || (isEn ? 'Recipient' : 'Penerima');
     const displayRecipientPhone = data?.recipient?.phone || initialData?.recipient?.phone || '';
     const displayRecipientAddress = data?.recipient?.address || initialData?.recipient?.address || '';
 
@@ -275,13 +274,13 @@ export default function TrackingModal({
                 {/* Modal Header */}
                 <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-border/80 shrink-0 bg-card">
                     <DialogTitle className="font-extrabold text-base sm:text-lg text-foreground tracking-tight m-0 p-0">
-                        Lacak Pesanan
+                        {isEn ? 'Track Order' : 'Lacak Pesanan'}
                     </DialogTitle>
                     <button
                         type="button"
                         onClick={() => onOpenChange(false)}
                         className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-muted/70 transition-colors cursor-pointer"
-                        aria-label="Tutup"
+                        aria-label={isEn ? 'Close' : 'Tutup'}
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -294,14 +293,14 @@ export default function TrackingModal({
                         {/* Courier Information - HANYA LOGO (tanpa teks ongkir/layanan) */}
                         <div className="space-y-2 text-xs">
                             <div className="font-bold text-xs text-foreground">
-                                Pengiriman
+                                {isEn ? 'Shipping' : 'Pengiriman'}
                             </div>
                             <div className="pt-0.5">
                                 {courierLogoUrl ? (
                                     <div className="h-9 w-24 px-2 py-1 rounded-md bg-white border border-border/80 shadow-2xs flex items-center justify-center">
                                         <img
                                             src={courierLogoUrl}
-                                            alt={displayCourier || 'Kurir'}
+                                            alt={displayCourier || (isEn ? 'Courier' : 'Kurir')}
                                             className="h-full w-full object-contain"
                                         />
                                     </div>
@@ -316,30 +315,35 @@ export default function TrackingModal({
                         {/* Nomor Resi / AWB */}
                         <div className="pt-4 border-t border-border/80 space-y-1.5 text-xs">
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-muted-foreground">Nomor Resi / AWB</span>
+                                <span className="text-muted-foreground">
+                                    {isEn ? 'Tracking Number / AWB' : 'Nomor Resi / AWB'}
+                                </span>
                                 <button
                                     type="button"
                                     onClick={handleCopy}
                                     disabled={isWaitingAwb}
                                     className="inline-flex font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer items-center gap-1 text-xs py-0.5 px-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                    title="Salin nomor resi"
+                                    title={isEn ? 'Copy tracking number' : 'Salin nomor resi'}
                                 >
                                     {copied ? (
                                         <>
                                             <Check className="w-3 h-3 text-emerald-600" />
-                                            <span className="text-emerald-600">Tersalin</span>
+                                            <span className="text-emerald-600">{isEn ? 'Copied' : 'Tersalin'}</span>
                                         </>
                                     ) : (
                                         <>
                                             <Copy className="w-3 h-3" />
-                                            <span>Salin</span>
+                                            <span>{isEn ? 'Copy' : 'Salin'}</span>
                                         </>
                                     )}
                                 </button>
                             </div>
                             <div className="font-mono text-xs font-bold text-foreground break-all bg-muted/40 dark:bg-muted/20 px-2.5 py-1.5 rounded border border-border/60">
                                 {isWaitingAwb ? (
-                                    <AnimatedWaitingDots text="Menunggu Resi" className="text-amber-600 dark:text-amber-400 font-semibold" />
+                                    <AnimatedWaitingDots
+                                        text={isEn ? 'Awaiting Tracking Number' : 'Menunggu Resi'}
+                                        className="text-amber-600 dark:text-amber-400 font-semibold"
+                                    />
                                 ) : (
                                     displayAwb
                                 )}
@@ -349,7 +353,7 @@ export default function TrackingModal({
                         {/* Pengirim */}
                         <div className="pt-4 border-t border-border/80 space-y-1 text-xs">
                             <div className="font-bold text-foreground">
-                                Pengirim
+                                {isEn ? 'Sender' : 'Pengirim'}
                             </div>
                             <div className="font-medium text-foreground">
                                 {displaySenderName}
@@ -359,7 +363,7 @@ export default function TrackingModal({
                         {/* Penerima & Alamat Pengiriman */}
                         <div className="pt-4 border-t border-border/80 space-y-1 text-xs">
                             <div className="font-bold text-foreground">
-                                Alamat Pengiriman
+                                {isEn ? 'Shipping Address' : 'Alamat Pengiriman'}
                             </div>
                             <div className="font-medium text-foreground">
                                 {displayRecipientName} {displayRecipientPhone ? `(${displayRecipientPhone})` : ''}
@@ -376,10 +380,13 @@ export default function TrackingModal({
                     <div className="flex-1 min-w-0 w-full h-full rounded-lg border border-border/80 bg-card/60 backdrop-blur-xs overflow-hidden flex flex-col shadow-none">
                         <div className="p-5 sm:p-6 space-y-4 no-scrollbar h-full overflow-y-auto">
                             <div className="flex items-center justify-between pb-3 border-b border-border/80">
-                                <span className="font-bold text-xs text-foreground">Riwayat Perjalanan</span>
+                                <span className="font-bold text-xs text-foreground">
+                                    {isEn ? 'Tracking History' : 'Riwayat Perjalanan'}
+                                </span>
                                 {histories.length > 0 && (
                                     <span className="text-[11px] text-muted-foreground">
-                                        {histories.length} Titik Perjalanan
+                                        {histories.length}{' '}
+                                        {isEn ? (histories.length === 1 ? 'Checkpoint' : 'Checkpoints') : 'Titik Perjalanan'}
                                     </span>
                                 )}
                             </div>
@@ -387,13 +394,17 @@ export default function TrackingModal({
                             {loading && histories.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-3">
                                     <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
-                                    <span className="text-xs font-medium">Memuat riwayat pelacakan...</span>
+                                    <span className="text-xs font-medium">
+                                        {isEn ? 'Loading tracking history...' : 'Memuat riwayat pelacakan...'}
+                                    </span>
                                 </div>
                             ) : error && histories.length === 0 ? (
                                 <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs space-y-1">
                                     <div className="font-bold flex items-center gap-1.5">
                                         <AlertCircle className="w-4 h-4 shrink-0" />
-                                        <span>Informasi Pelacakan Belum Tersedia</span>
+                                        <span>
+                                            {isEn ? 'Tracking Information Unavailable' : 'Informasi Pelacakan Belum Tersedia'}
+                                        </span>
                                     </div>
                                     <div className="text-[11px] opacity-90 pl-5.5">{error}</div>
                                 </div>
@@ -401,10 +412,12 @@ export default function TrackingModal({
                                 <div className="rounded-lg border border-dashed border-border/80 p-8 text-center space-y-2">
                                     <PackageCheck className="w-8 h-8 mx-auto text-muted-foreground opacity-60" />
                                     <div className="font-semibold text-xs text-foreground">
-                                        Belum Ada Riwayat Perjalanan
+                                        {isEn ? 'No Tracking History Yet' : 'Belum Ada Riwayat Perjalanan'}
                                     </div>
                                     <p className="text-[11px] text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                                        Paket sedang disiapkan. Riwayat pelacakan akan otomatis muncul begitu kurir memindai paket Anda.
+                                        {isEn
+                                            ? 'Your package is being prepared. Tracking history will appear automatically once the courier scans your parcel.'
+                                            : 'Paket sedang disiapkan. Riwayat pelacakan akan otomatis muncul begitu kurir memindai paket Anda.'}
                                     </p>
                                 </div>
                             ) : (
@@ -449,13 +462,13 @@ export default function TrackingModal({
                                                             className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline cursor-pointer pt-0.5"
                                                         >
                                                             <ImageIcon className="w-3.5 h-3.5" />
-                                                            <span>Lihat Bukti Pengiriman</span>
+                                                            <span>{isEn ? 'View Proof of Delivery' : 'Lihat Bukti Pengiriman'}</span>
                                                         </button>
                                                     )}
 
                                                     {item.time && (
                                                         <div className="text-[11px] text-muted-foreground font-normal">
-                                                            {formatDateIndo(item.time)}
+                                                            {formatTrackingDate(item.time, isEn)}
                                                         </div>
                                                     )}
                                                 </div>
@@ -480,7 +493,9 @@ export default function TrackingModal({
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="px-5 py-3.5 border-b border-border/80 flex items-center justify-between">
-                            <span className="font-extrabold text-sm text-foreground tracking-tight">Bukti Pengiriman (POD)</span>
+                            <span className="font-extrabold text-sm text-foreground tracking-tight">
+                                {isEn ? 'Proof of Delivery (POD)' : 'Bukti Pengiriman (POD)'}
+                            </span>
                             <button
                                 type="button"
                                 onClick={() => setPreviewImage(null)}
@@ -492,7 +507,7 @@ export default function TrackingModal({
                         <div className="p-4 bg-muted/20 flex items-center justify-center max-h-[70vh] overflow-hidden">
                             <img
                                 src={previewImage}
-                                alt="Bukti Pengiriman"
+                                alt={isEn ? 'Proof of Delivery' : 'Bukti Pengiriman'}
                                 className="max-w-full max-h-[65vh] object-contain rounded-lg"
                             />
                         </div>
@@ -504,7 +519,7 @@ export default function TrackingModal({
                                 className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-md bg-[#4A070B] hover:bg-[#360407] text-white shadow-xs transition"
                             >
                                 <ExternalLink className="w-3.5 h-3.5" />
-                                <span>Buka Gambar Asli</span>
+                                <span>{isEn ? 'Open Original Image' : 'Buka Gambar Asli'}</span>
                             </a>
                         </div>
                     </div>

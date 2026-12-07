@@ -135,14 +135,6 @@ interface OrdersProps {
     tab_counts?: TabCounts;
 }
 
-const TABS = [
-    { key: 'all', label: 'Semua' },
-    { key: 'menunggu_pembayaran', label: 'Menunggu Pembayaran' },
-    { key: 'diproses', label: 'Diproses' },
-    { key: 'dikirim', label: 'Dikirim' },
-    { key: 'selesai', label: 'Selesai' },
-] as const;
-
 export default function OrdersPage({
     orders = [],
     active_tab = 'all',
@@ -162,7 +154,38 @@ export default function OrdersPage({
     const [navigatingOrderNumber, setNavigatingOrderNumber] = useState<string | null>(null);
     const [trackingOrder, setTrackingOrder] = useState<OrderData | null>(null);
     const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
-    const { isEn } = useTranslation();
+    const { t, isEn } = useTranslation();
+
+    const tabs = [
+        { key: 'all', label: t('orders.tab_all') },
+        { key: 'menunggu_pembayaran', label: t('orders.tab_pending') },
+        { key: 'diproses', label: t('orders.tab_processing') },
+        { key: 'dikirim', label: t('orders.tab_shipped') },
+        { key: 'selesai', label: t('orders.tab_completed') },
+    ] as const;
+
+    const formatWibDateTime = (raw?: string | null, fallback?: string | null): string | null => {
+        if (raw) {
+            const parsed = new Date(raw);
+            if (!isNaN(parsed.getTime())) {
+                const locale = isEn ? 'en-US' : 'id-ID';
+                const datePart = parsed.toLocaleDateString(locale, {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'Asia/Jakarta',
+                });
+                const timePart = parsed.toLocaleTimeString(locale, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                    timeZone: 'Asia/Jakarta',
+                });
+                return `${datePart}, ${timePart} WIB`;
+            }
+        }
+        return fallback ?? null;
+    };
 
     const [completingOrderId, setCompletingOrderId] = useState<number | null>(null);
     const [cancellingOrderId, setCancellingOrderId] = useState<number | null>(null);
@@ -180,7 +203,11 @@ export default function OrdersPage({
     };
 
     const handleCompleteOrder = (orderId: number) => {
-        if (confirm('Konfirmasi bahwa pesanan ini telah diterima dengan baik dan diselesaikan?')) {
+        const confirmMsg = isEn
+            ? 'Confirm that this order has been received in good condition and mark it as completed?'
+            : 'Konfirmasi bahwa pesanan ini telah diterima dengan baik dan diselesaikan?';
+
+        if (confirm(confirmMsg)) {
             setCompletingOrderId(orderId);
             router.post(`/account/orders/${orderId}/complete`, {}, {
                 preserveScroll: true,
@@ -402,13 +429,16 @@ export default function OrdersPage({
 
     const renderTransactionStatusBadge = (status: string, label: string, order?: OrderData | null) => {
         const hasDelivered = !!(order?.auto_completes_at || order?.shipping?.auto_completes_at);
-        const autoCompletesFormatted = order?.auto_completes_at_formatted || order?.shipping?.auto_completes_at_formatted;
+        const autoCompletesDisplay = formatWibDateTime(
+            order?.auto_completes_at || order?.shipping?.auto_completes_at,
+            order?.auto_completes_at_formatted || order?.shipping?.auto_completes_at_formatted
+        );
 
         if (status === 'selesai') {
             return (
                 <div className="text-right">
                     <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        Selesai
+                        {isEn ? 'Completed' : 'Selesai'}
                     </span>
                 </div>
             );
@@ -418,11 +448,11 @@ export default function OrdersPage({
             return (
                 <div className="text-right">
                     <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
-                        {isPickup ? 'Pengambilan' : 'Dikirim'}
+                        {isPickup ? (isEn ? 'Pickup' : 'Pengambilan') : (isEn ? 'Shipped' : 'Dikirim')}
                     </span>
-                    {hasDelivered && autoCompletesFormatted && (
+                    {hasDelivered && autoCompletesDisplay && (
                         <div className="text-[11px] text-muted-foreground mt-1 font-normal">
-                            otomatis selesai pada {autoCompletesFormatted}
+                            {isEn ? 'auto-completes on' : 'otomatis selesai pada'} {autoCompletesDisplay}
                         </div>
                     )}
                 </div>
@@ -431,27 +461,27 @@ export default function OrdersPage({
         if (status === 'diproses') {
             return (
                 <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300">
-                    Diproses
+                    {isEn ? 'Processing' : 'Diproses'}
                 </span>
             );
         }
         if (status === 'menunggu_konfirmasi') {
             return (
                 <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
-                    Menunggu Konfirmasi
+                    {isEn ? 'Awaiting Confirmation' : 'Menunggu Konfirmasi'}
                 </span>
             );
         }
         if (status === 'cancelled' || status === 'dibatalkan') {
             return (
                 <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400">
-                    Dibatalkan
+                    {t('orders.status_cancelled')}
                 </span>
             );
         }
         return (
             <span className="inline-block px-3 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                Menunggu Pembayaran
+                {t('orders.status_pending')}
             </span>
         );
     };
@@ -475,7 +505,7 @@ export default function OrdersPage({
                     </h4>
                     <div className="flex items-center gap-2 flex-wrap">
                         <div className="inline-flex items-center gap-1.5">
-                            <span className="text-[11px] text-muted-foreground">Ukuran:</span>
+                            <span className="text-[11px] text-muted-foreground">{isEn ? 'Size:' : 'Ukuran:'}</span>
                             <span className="inline-flex items-center text-[11px] font-semibold bg-muted/80 text-foreground border border-border/70 px-2 py-0.5 rounded-md">
                                 {formatVolume(item.volume)}
                             </span>
@@ -487,7 +517,7 @@ export default function OrdersPage({
                         </div>
                         <span className="text-muted-foreground/40 text-[10px] hidden sm:inline">&bull;</span>
                         <span className="text-[11px] text-muted-foreground">
-                            Jumlah: <strong className="text-foreground">{item.quantity}</strong>
+                            {isEn ? 'Qty:' : 'Jumlah:'} <strong className="text-foreground">{item.quantity}</strong>
                         </span>
                     </div>
                 </div>
@@ -506,14 +536,17 @@ export default function OrdersPage({
 
     const renderStatusBadge = (status: string, label: string, order?: OrderData) => {
         const hasDelivered = !!(order?.auto_completes_at || order?.shipping?.auto_completes_at);
-        const autoCompletesFormatted = order?.auto_completes_at_formatted || order?.shipping?.auto_completes_at_formatted;
+        const autoCompletesDisplay = formatWibDateTime(
+            order?.auto_completes_at || order?.shipping?.auto_completes_at,
+            order?.auto_completes_at_formatted || order?.shipping?.auto_completes_at_formatted
+        );
 
         if (status === 'selesai') {
             return (
                 <div className="text-right">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Selesai</span>
+                        <span>{isEn ? 'Completed' : 'Selesai'}</span>
                     </span>
                 </div>
             );
@@ -525,11 +558,11 @@ export default function OrdersPage({
                 <div className="text-right">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/20">
                         {isPickup ? <ShoppingBag className="w-3.5 h-3.5" /> : <Truck className="w-3.5 h-3.5" />}
-                        <span>{isPickup ? 'Pengambilan' : 'Dikirim'}</span>
+                        <span>{isPickup ? (isEn ? 'Pickup' : 'Pengambilan') : (isEn ? 'Shipped' : 'Dikirim')}</span>
                     </span>
-                    {hasDelivered && autoCompletesFormatted && (
+                    {hasDelivered && autoCompletesDisplay && (
                         <div className="text-[10px] text-muted-foreground mt-0.5">
-                            otomatis selesai pada {autoCompletesFormatted}
+                            {isEn ? 'auto-completes on' : 'otomatis selesai pada'} {autoCompletesDisplay}
                         </div>
                     )}
                 </div>
@@ -540,7 +573,7 @@ export default function OrdersPage({
             return (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
                     <Package className="w-3.5 h-3.5" />
-                    <span>{label}</span>
+                    <span>{isEn ? 'Processing' : (label || 'Diproses')}</span>
                 </span>
             );
         }
@@ -549,7 +582,7 @@ export default function OrdersPage({
             return (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-orange-500/10 text-orange-800 dark:text-orange-300 border border-orange-500/20">
                     <PackageCheck className="w-3.5 h-3.5" />
-                    <span>{label}</span>
+                    <span>{isEn ? 'Awaiting Confirmation' : (label || 'Menunggu Konfirmasi')}</span>
                 </span>
             );
         }
@@ -558,7 +591,7 @@ export default function OrdersPage({
             return (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20">
                     <XCircle className="w-3.5 h-3.5" />
-                    <span>{label}</span>
+                    <span>{t('orders.status_cancelled')}</span>
                 </span>
             );
         }
@@ -566,24 +599,33 @@ export default function OrdersPage({
         return (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">
                 <Clock className="w-3.5 h-3.5" />
-                <span>{label}</span>
+                <span>{t('orders.status_pending')}</span>
             </span>
         );
     };
 
     return (
         <Layout>
-            <Head title="Riwayat Pesanan Saya • Aroma Palace" />
+            <Head title={isEn ? 'My Orders & History • Aroma Palace' : 'Riwayat Pesanan Saya • Aroma Palace'} />
 
             {/* PAGE HEADER BANNER (Consistent with cart, checkout, and payment) */}
             <div className="border-b border-border/70 bg-background py-10 sm:py-14">
                 <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center space-y-3">
                     <h1 className="text-3xl sm:text-4xl lg:text-5xl tracking-tight text-foreground">
-                        <span className="font-light">Riwayat &amp;</span>{' '}
-                        <span className="font-bold text-[#4A070B] dark:text-[#E8D0BA]">Pesanan Saya</span>
+                        {isEn ? (
+                            <>
+                                <span className="font-light">My Orders &amp;</span>{' '}
+                                <span className="font-bold text-[#4A070B] dark:text-[#E8D0BA]">History</span>
+                            </>
+                        ) : (
+                            <>
+                                <span className="font-light">Riwayat &amp;</span>{' '}
+                                <span className="font-bold text-[#4A070B] dark:text-[#E8D0BA]">Pesanan Saya</span>
+                            </>
+                        )}
                     </h1>
                     <p className="max-w-2xl mx-auto text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                        Pantau status transaksi, rincian pembayaran, dan riwayat pesanan wewangian mewah Anda di Aroma Palace.
+                        {t('orders.subtitle')}
                     </p>
                 </div>
             </div>
@@ -603,18 +645,22 @@ export default function OrdersPage({
                                 </span>
                                 {membershipData ? (
                                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#E5A844] text-[#360407]">
-                                        Member Aktif
+                                        {isEn ? 'Active Member' : 'Member Aktif'}
                                     </span>
                                 ) : (
                                     <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
-                                        Bonus +100 Poin
+                                        {isEn ? '+100 Bonus Points' : 'Bonus +100 Poin'}
                                     </span>
                                 )}
                             </div>
                             <p className="text-[11px] sm:text-xs text-white/70">
                                 {membershipData
-                                    ? `Saldo: ${membershipData.points_formatted} Poin • Dapatkan 1 poin setiap belanja Rp 10.000.`
-                                    : 'Kumpulkan poin di setiap belanja wewangian dan tukarkan dengan voucher diskon hingga Rp 200.000.'}
+                                    ? (isEn
+                                        ? `Balance: ${membershipData.points_formatted} Points • Earn 1 point for every Rp 10,000 spent.`
+                                        : `Saldo: ${membershipData.points_formatted} Poin • Dapatkan 1 poin setiap belanja Rp 10.000.`)
+                                    : (isEn
+                                        ? 'Collect points on every fragrance purchase and redeem them for discount vouchers up to Rp 200,000.'
+                                        : 'Kumpulkan poin di setiap belanja wewangian dan tukarkan dengan voucher diskon hingga Rp 200.000.')}
                             </p>
                         </div>
                     </div>
@@ -623,7 +669,7 @@ export default function OrdersPage({
                             size="sm"
                             className="w-full sm:w-auto bg-gradient-to-r from-[#F7D070] to-[#E5A844] hover:from-[#E5A844] hover:to-[#C98A2C] text-[#360407] font-bold text-xs px-4 h-9 shadow-xs cursor-pointer"
                         >
-                            {membershipData ? 'Lihat Royale Club →' : 'Gabung Membership (Gratis) →'}
+                            {membershipData ? t('orders.view_royale_club') : t('orders.join_membership_free')}
                         </Button>
                     </Link>
                 </div>
@@ -631,7 +677,7 @@ export default function OrdersPage({
                 {/* STATUS FILTER TABS (Sticky on Mobile & Desktop) */}
                 <div className="sticky top-[var(--main-header-height,96px)] sm:top-[calc(var(--main-header-height,130px)+0px)] z-30 bg-background/95 backdrop-blur-md -mx-4 px-4 sm:mx-0 sm:px-0 py-2.5 sm:py-3 border-b border-border/80 transition-all">
                     <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                        {TABS.map((tab) => {
+                        {tabs.map((tab) => {
                             const isActive = (active_tab || 'all') === tab.key;
 
                             return (
@@ -679,13 +725,17 @@ export default function OrdersPage({
                         </div>
                         <h2 className="text-lg font-bold text-foreground">
                             {active_tab && active_tab !== 'all'
-                                ? 'Tidak Ada Pesanan'
-                                : 'Belum Ada Pesanan'}
+                                ? (isEn ? 'No Orders Found' : 'Tidak Ada Pesanan')
+                                : t('orders.empty_title')}
                         </h2>
                         <p className="text-xs text-muted-foreground leading-relaxed">
                             {active_tab && active_tab !== 'all'
-                                ? `Belum ada riwayat pesanan dengan status "${TABS.find((t) => t.key === active_tab)?.label}".`
-                                : 'Anda belum memiliki riwayat transaksi pesanan di Aroma Palace. Temukan racikan wewangian berkarakter kuat dari Dubai dan mulai koleksi pertama Anda.'}
+                                ? (isEn
+                                    ? `No order history found with status "${tabs.find((tab) => tab.key === active_tab)?.label}".`
+                                    : `Belum ada riwayat pesanan dengan status "${tabs.find((tab) => tab.key === active_tab)?.label}".`)
+                                : (isEn
+                                    ? 'You do not have any order history at Aroma Palace yet. Discover signature fragrances from Dubai and start your first collection.'
+                                    : 'Anda belum memiliki riwayat transaksi pesanan di Aroma Palace. Temukan racikan wewangian berkarakter kuat dari Dubai dan mulai koleksi pertama Anda.')}
                         </p>
                         <div className="pt-2 flex items-center justify-center gap-2">
                             {active_tab && active_tab !== 'all' ? (
@@ -693,12 +743,12 @@ export default function OrdersPage({
                                     onClick={() => handleTabChange('all')}
                                     className="bg-[#4A070B] hover:bg-[#360407] text-white text-xs font-semibold px-6 h-10 rounded-md shadow-none cursor-pointer"
                                 >
-                                    Lihat Semua Pesanan
+                                    {isEn ? 'View All Orders' : 'Lihat Semua Pesanan'}
                                 </Button>
                             ) : (
                                 <Link href="/products">
                                     <Button className="bg-[#4A070B] hover:bg-[#360407] text-white text-xs font-semibold px-6 h-10 rounded-md shadow-none cursor-pointer">
-                                        Mulai Belanja Sekarang
+                                        {t('orders.start_shopping')}
                                     </Button>
                                 </Link>
                             )}
@@ -725,7 +775,9 @@ export default function OrdersPage({
                                                 #{order.order_number}
                                             </span>
                                             <span className="hidden sm:inline text-muted-foreground">•</span>
-                                            <span className="text-muted-foreground">{order.created_at}</span>
+                                            <span className="text-muted-foreground">
+                                                {formatWibDateTime(order.created_at_raw, order.created_at)}
+                                            </span>
                                         </div>
 
                                         <div className="shrink-0">
@@ -756,12 +808,16 @@ export default function OrdersPage({
                                                     >
                                                         {isExpanded ? (
                                                             <>
-                                                                <span>Sembunyikan produk lainnya</span>
+                                                                <span>{isEn ? 'Show fewer items' : 'Sembunyikan produk lainnya'}</span>
                                                                 <ChevronUp className="w-3.5 h-3.5" />
                                                             </>
                                                         ) : (
                                                             <>
-                                                                <span>Lihat {remainingCount} produk lainnya</span>
+                                                                <span>
+                                                                    {isEn
+                                                                        ? `View ${remainingCount} more ${remainingCount === 1 ? 'item' : 'items'}`
+                                                                        : `Lihat ${remainingCount} produk lainnya`}
+                                                                </span>
                                                                 <ChevronDown className="w-3.5 h-3.5" />
                                                             </>
                                                         )}
@@ -775,7 +831,7 @@ export default function OrdersPage({
                                     <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/80">
                                         <div>
                                             <div className="text-[11px] text-muted-foreground">
-                                                Total Pembayaran ({order.items_count} produk)
+                                                {t('orders.total_payment', { count: order.items_count })}
                                             </div>
                                             <div className="text-base sm:text-lg font-extrabold text-[#4A070B] dark:text-[#E8D0BA]">
                                                 {order.total_amount_formatted}
@@ -794,12 +850,12 @@ export default function OrdersPage({
                                                     {completingOrderId === order.id ? (
                                                         <>
                                                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                            <span>Memproses...</span>
+                                                            <span>{isEn ? 'Processing...' : 'Memproses...'}</span>
                                                         </>
                                                     ) : (
                                                         <>
                                                             <CheckCircle2 className="w-3.5 h-3.5" />
-                                                            <span>Selesai</span>
+                                                            <span>{isEn ? 'Complete' : 'Selesai'}</span>
                                                         </>
                                                     )}
                                                 </Button>
@@ -812,7 +868,7 @@ export default function OrdersPage({
                                                 onClick={() => setSelectedOrder(order)}
                                                 className="hidden sm:inline-flex border border-border/80 hover:bg-muted text-xs font-semibold h-9 px-4 rounded-md shadow-none cursor-pointer bg-background text-foreground"
                                             >
-                                                Detail Pesanan
+                                                {t('orders.order_detail')}
                                             </Button>
 
                                             {isPending && (
@@ -849,44 +905,48 @@ export default function OrdersPage({
                 const effectiveStatus = selectedOrder.order_status || (selectedOrder.status === 'paid' ? 'selesai' : 'menunggu_pembayaran');
                 const isPendingPayment = effectiveStatus === 'menunggu_pembayaran' || selectedOrder.status === 'pending';
                 const canCancelOrder = selectedOrder.can_cancel ?? (isPendingPayment && selectedOrder.status !== 'menunggu_konfirmasi');
-                const payBeforeFormatted = selectedOrder.pay_before || (() => {
+                const payBeforeFormatted = (() => {
                     const raw = selectedOrder.expired_at || selectedOrder.pay_before_raw;
                     if (raw) {
-                        const d = new Date(raw);
-                        return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) + ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB';
+                        return formatWibDateTime(raw, selectedOrder.pay_before);
                     }
                     if (selectedOrder.created_at_raw) {
                         const d = new Date(new Date(selectedOrder.created_at_raw).getTime() + 24 * 3600 * 1000);
-                        return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) + ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB';
+                        return formatWibDateTime(d.toISOString(), selectedOrder.pay_before);
                     }
-                    return null;
+                    return selectedOrder.pay_before || null;
                 })();
 
                 const renderPaymentStatusBadge = () => {
                     if (selectedOrder.status === 'paid' || effectiveStatus === 'selesai' || effectiveStatus === 'dikirim' || effectiveStatus === 'diproses' || effectiveStatus === 'menunggu_konfirmasi') {
                         return (
                             <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                Lunas
+                                {isEn ? 'Paid' : 'Lunas'}
                             </span>
                         );
                     }
                     if (selectedOrder.status === 'expired' || selectedOrder.status === 'failed' || effectiveStatus === 'dibatalkan' || effectiveStatus === 'cancelled') {
                         return (
                             <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400">
-                                {selectedOrder.status === 'expired' ? 'Kedaluwarsa' : 'Dibatalkan'}
+                                {selectedOrder.status === 'expired'
+                                    ? (isEn ? 'Expired' : 'Kedaluwarsa')
+                                    : t('orders.status_cancelled')}
                             </span>
                         );
                     }
                     return (
                         <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                            Menunggu Pembayaran
+                            {t('orders.status_pending')}
                         </span>
                     );
                 };
 
                 const isPickup = selectedOrder.delivery_type === 'pickup';
                 const hasDelivered = !!(selectedOrder.auto_completes_at || selectedOrder.shipping?.auto_completes_at);
-                const autoCompletesFormatted = selectedOrder.auto_completes_at_formatted || selectedOrder.shipping?.auto_completes_at_formatted;
+                const autoCompletesDisplay = formatWibDateTime(
+                    selectedOrder.auto_completes_at || selectedOrder.shipping?.auto_completes_at,
+                    selectedOrder.auto_completes_at_formatted || selectedOrder.shipping?.auto_completes_at_formatted
+                );
 
                 const currentStep = (() => {
                     if (effectiveStatus === 'selesai') return 4;
@@ -916,13 +976,13 @@ export default function OrdersPage({
                             {/* Modal Header */}
                             <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-border/80 shrink-0">
                                 <h3 className="font-extrabold text-base sm:text-lg text-foreground tracking-tight">
-                                    Detail Transaksi
+                                    {isEn ? 'Transaction Details' : 'Detail Transaksi'}
                                 </h3>
                                 <button
                                     type="button"
                                     onClick={() => setSelectedOrder(null)}
                                     className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-muted/70 transition-colors cursor-pointer"
-                                    aria-label="Tutup"
+                                    aria-label={isEn ? 'Close' : 'Tutup'}
                                 >
                                     <X className="w-5 h-5" />
                                 </button>
@@ -948,28 +1008,30 @@ export default function OrdersPage({
                                                     className="inline-flex font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer items-center gap-1.5 text-xs py-0.5 px-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors"
                                                 >
                                                     <FileText className="w-3.5 h-3.5" />
-                                                    <span>Lihat Invoice</span>
+                                                    <span>{t('orders.invoice')}</span>
                                                 </button>
                                             </div>
 
                                             <div className="flex items-center justify-between gap-2">
-                                                <span className="text-muted-foreground">Tanggal Pembelian</span>
-                                                <span className="text-foreground font-medium">{selectedOrder.created_at}</span>
+                                                <span className="text-muted-foreground">{isEn ? 'Purchase Date' : 'Tanggal Pembelian'}</span>
+                                                <span className="text-foreground font-medium">
+                                                    {formatWibDateTime(selectedOrder.created_at_raw, selectedOrder.created_at)}
+                                                </span>
                                             </div>
 
                                             <div className="flex items-center justify-between gap-2">
-                                                <span className="text-muted-foreground">Metode Pembayaran</span>
+                                                <span className="text-muted-foreground">{t('orders.payment_method')}</span>
                                                 <span className="text-foreground font-medium">{selectedOrder.payment_channel}</span>
                                             </div>
 
                                             <div className="flex items-center justify-between gap-2">
-                                                <span className="text-muted-foreground">Status Pembayaran</span>
+                                                <span className="text-muted-foreground">{t('orders.payment_status')}</span>
                                                 <div>{renderPaymentStatusBadge()}</div>
                                             </div>
 
                                             {isPendingPayment && payBeforeFormatted && (
                                                 <div className="flex items-center justify-between gap-2">
-                                                    <span className="text-muted-foreground">Bayar Sebelum</span>
+                                                    <span className="text-muted-foreground">{isEn ? 'Pay Before' : 'Bayar Sebelum'}</span>
                                                     <span className="text-amber-700 dark:text-amber-400 font-semibold inline-flex items-center gap-1.5">
                                                         <Clock className="w-3.5 h-3.5" />
                                                         <span>{payBeforeFormatted}</span>
@@ -979,7 +1041,7 @@ export default function OrdersPage({
 
                                             {!isPendingPayment && (
                                                 <div className="flex items-start justify-between gap-2">
-                                                    <span className="text-muted-foreground">Status Pesanan</span>
+                                                    <span className="text-muted-foreground">{t('orders.order_status')}</span>
                                                     <div>
                                                         {renderTransactionStatusBadge(selectedOrder.order_status || selectedOrder.status, selectedOrder.status_label, selectedOrder)}
                                                     </div>
@@ -990,7 +1052,7 @@ export default function OrdersPage({
                                         {/* Shipping / Boutique Information */}
                                         <div className="pt-4 border-t border-border/80 space-y-2.5 text-xs">
                                             <div className="font-bold text-xs text-foreground">
-                                                {isPickup ? 'Pengambilan di Butik' : 'Pengiriman'}
+                                                {isPickup ? t('orders.pickup_store') : t('orders.delivery')}
                                             </div>
                                             {isPickup ? (
                                                 <div className="space-y-1">
@@ -1010,7 +1072,7 @@ export default function OrdersPage({
                                                             rel="noopener noreferrer"
                                                             className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline pt-0.5"
                                                         >
-                                                            <span>Petunjuk Arah Google Maps</span>
+                                                            <span>{isEn ? 'Google Maps Directions' : 'Petunjuk Arah Google Maps'}</span>
                                                             <ExternalLink className="w-3 h-3" />
                                                         </a>
                                                     )}
@@ -1018,20 +1080,20 @@ export default function OrdersPage({
                                             ) : (
                                                 <div className="space-y-0.5">
                                                     <div className="font-bold text-foreground">
-                                                        {selectedOrder.courier || 'JNE Express VIP (Bebas Ongkir)'}
+                                                        {selectedOrder.courier || (isEn ? 'JNE Express VIP (Free Shipping)' : 'JNE Express VIP (Bebas Ongkir)')}
                                                     </div>
                                                     <div className="text-muted-foreground text-[11px]">
-                                                        Express Delivery (1 - 3 Hari)
+                                                        {isEn ? 'Express Delivery (1 - 3 Days)' : 'Express Delivery (1 - 3 Hari)'}
                                                     </div>
                                                 </div>
                                             )}
 
                                             <div className="space-y-0.5 pt-1">
                                                 <div className="font-bold text-foreground">
-                                                    {isPickup ? 'Nama Pengambil' : 'Alamat Pengiriman'}
+                                                    {isPickup ? t('orders.recipient_pickup') : t('orders.shipping_address')}
                                                 </div>
                                                 <div className="font-medium text-foreground">
-                                                    {selectedOrder.recipient_name || 'Pelanggan'} {selectedOrder.recipient_phone ? `(${selectedOrder.recipient_phone})` : ''}
+                                                    {selectedOrder.recipient_name || (isEn ? 'Customer' : 'Pelanggan')} {selectedOrder.recipient_phone ? `(${selectedOrder.recipient_phone})` : ''}
                                                 </div>
                                                 {!isPickup && (
                                                     <div className="text-muted-foreground leading-relaxed text-[11px]">
@@ -1042,7 +1104,7 @@ export default function OrdersPage({
                                                 )}
                                                 {selectedOrder.notes && (
                                                     <div className="italic text-muted-foreground text-[11px] pt-1">
-                                                        Catatan: "{selectedOrder.notes}"
+                                                        {isEn ? 'Notes:' : 'Catatan:'} "{selectedOrder.notes}"
                                                     </div>
                                                 )}
                                             </div>
@@ -1052,13 +1114,13 @@ export default function OrdersPage({
                                         {!isPendingPayment && (
                                             <div className="pt-4 border-t border-border/80 space-y-3">
                                                 <div className="flex items-center justify-between">
-                                                    <span className="font-bold text-xs text-foreground">Status Pesanan</span>
+                                                    <span className="font-bold text-xs text-foreground">{t('orders.order_status_title')}</span>
                                                     <button
                                                         type="button"
                                                         onClick={() => setShowTracking(!showTracking)}
                                                         className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 cursor-pointer"
                                                     >
-                                                        <span>{showTracking ? 'Sembunyikan' : 'Lihat'}</span>
+                                                        <span>{showTracking ? (isEn ? 'Hide' : 'Sembunyikan') : (isEn ? 'Show' : 'Lihat')}</span>
                                                         {showTracking ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                                     </button>
                                                 </div>
@@ -1072,7 +1134,9 @@ export default function OrdersPage({
                                                                     }`}>
                                                                     <CreditCard className="w-4 h-4 sm:w-5 sm:h-5" />
                                                                 </div>
-                                                                <span className="text-[10px] font-semibold mt-1.5 text-foreground truncate max-w-full">Bayar</span>
+                                                                <span className="text-[10px] font-semibold mt-1.5 text-foreground truncate max-w-full">
+                                                                    {isEn ? 'Pay' : 'Bayar'}
+                                                                </span>
                                                             </div>
 
                                                             <div className="flex flex-col items-center">
@@ -1080,7 +1144,9 @@ export default function OrdersPage({
                                                                     }`}>
                                                                     <Package className="w-4 h-4 sm:w-5 sm:h-5" />
                                                                 </div>
-                                                                <span className="text-[10px] font-semibold mt-1.5 text-foreground truncate max-w-full">Diproses</span>
+                                                                <span className="text-[10px] font-semibold mt-1.5 text-foreground truncate max-w-full">
+                                                                    {isEn ? 'Processing' : 'Diproses'}
+                                                                </span>
                                                             </div>
 
                                                             <div className="flex flex-col items-center">
@@ -1093,7 +1159,7 @@ export default function OrdersPage({
                                                                     )}
                                                                 </div>
                                                                 <span className="text-[10px] font-semibold mt-1.5 text-foreground truncate max-w-full">
-                                                                    {isPickup ? 'Pengambilan' : 'Dikirim'}
+                                                                    {isPickup ? (isEn ? 'Pickup' : 'Pengambilan') : (isEn ? 'Shipped' : 'Dikirim')}
                                                                 </span>
                                                             </div>
 
@@ -1102,7 +1168,9 @@ export default function OrdersPage({
                                                                     }`}>
                                                                     <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                                                                 </div>
-                                                                <span className="text-[10px] font-semibold mt-1.5 text-foreground truncate max-w-full">Selesai</span>
+                                                                <span className="text-[10px] font-semibold mt-1.5 text-foreground truncate max-w-full">
+                                                                    {isEn ? 'Completed' : 'Selesai'}
+                                                                </span>
                                                             </div>
                                                         </div>
 
@@ -1131,40 +1199,60 @@ export default function OrdersPage({
                                                         <div className="text-center space-y-1 pt-1">
                                                             <div className="font-bold text-xs sm:text-sm text-foreground">
                                                                 {effectiveStatus === 'selesai'
-                                                                    ? 'Pesanan Selesai / Terverifikasi!'
+                                                                    ? (isEn ? 'Order Completed / Verified!' : 'Pesanan Selesai / Terverifikasi!')
                                                                     : hasDelivered
-                                                                        ? 'Paket Telah Sampai di Tujuan!'
+                                                                        ? (isEn ? 'Package Has Arrived at Destination!' : 'Paket Telah Sampai di Tujuan!')
                                                                         : (effectiveStatus === 'dikirim' || effectiveStatus === 'pengambilan')
-                                                                            ? (isPickup ? 'Pesanan Siap Diambil di Butik!' : 'Pesanan Sedang Dikirim!')
+                                                                            ? (isPickup
+                                                                                ? (isEn ? 'Order Ready for Boutique Pickup!' : 'Pesanan Siap Diambil di Butik!')
+                                                                                : (isEn ? 'Order Is On Its Way!' : 'Pesanan Sedang Dikirim!'))
                                                                             : effectiveStatus === 'diproses'
-                                                                                ? (isPickup ? 'Pesanan Sedang Disiapkan di Butik!' : 'Pesanan Sedang Diproses & Dikemas!')
+                                                                                ? (isPickup
+                                                                                    ? (isEn ? 'Order Being Prepared at Boutique!' : 'Pesanan Sedang Disiapkan di Butik!')
+                                                                                    : (isEn ? 'Order Is Being Processed & Packed!' : 'Pesanan Sedang Diproses & Dikemas!'))
                                                                                 : effectiveStatus === 'menunggu_konfirmasi'
-                                                                                    ? 'Menunggu Konfirmasi Pesanan!'
-                                                                                    : 'Menunggu Pembayaran!'}
+                                                                                    ? (isEn ? 'Awaiting Order Confirmation!' : 'Menunggu Konfirmasi Pesanan!')
+                                                                                    : (isEn ? 'Awaiting Payment!' : 'Menunggu Pembayaran!')}
                                                             </div>
                                                             <p className="text-[11px] text-muted-foreground">
                                                                 {effectiveStatus === 'selesai'
-                                                                    ? 'Pesanan telah diterima dan transaksi telah selesai. Terima kasih telah berbelanja di Aroma Palace.'
+                                                                    ? (isEn
+                                                                        ? 'Your order has been received and the transaction is complete. Thank you for shopping at Aroma Palace.'
+                                                                        : 'Pesanan telah diterima dan transaksi telah selesai. Terima kasih telah berbelanja di Aroma Palace.')
                                                                     : hasDelivered
-                                                                        ? `Paket pesanan Anda telah sampai di alamat tujuan. Pesanan otomatis selesai pada ${autoCompletesFormatted || '3 hari ke depan'}. Silakan periksa produk Anda.`
+                                                                        ? (isEn
+                                                                            ? `Your package has arrived at the destination address. The order will auto-complete on ${autoCompletesDisplay || 'within 3 days'}. Please check your items.`
+                                                                            : `Paket pesanan Anda telah sampai di alamat tujuan. Pesanan otomatis selesai pada ${autoCompletesDisplay || '3 hari ke depan'}. Silakan periksa produk Anda.`)
                                                                         : (effectiveStatus === 'dikirim' || effectiveStatus === 'pengambilan')
                                                                             ? (isPickup
-                                                                                ? `Wewangian Anda telah siap diambil di butik ${selectedOrder.store?.name || 'Aroma Palace'}. Silakan tunjukkan detail pesanan ini kepada kurator butik kami.`
-                                                                                : 'Pesanan Anda sedang dalam perjalanan oleh kurir pengiriman ke alamat tujuan.')
+                                                                                ? (isEn
+                                                                                    ? `Your fragrance is ready for pickup at ${selectedOrder.store?.name || 'Aroma Palace'} boutique. Please show these order details to our boutique curator.`
+                                                                                    : `Wewangian Anda telah siap diambil di butik ${selectedOrder.store?.name || 'Aroma Palace'}. Silakan tunjukkan detail pesanan ini kepada kurator butik kami.`)
+                                                                                : (isEn
+                                                                                    ? 'Your order is currently on its way to your destination address.'
+                                                                                    : 'Pesanan Anda sedang dalam perjalanan oleh kurir pengiriman ke alamat tujuan.'))
                                                                             : effectiveStatus === 'diproses'
                                                                                 ? (isPickup
-                                                                                    ? 'Pembayaran telah terverifikasi. Pesanan Anda sedang disiapkan oleh kurator butik kami.'
-                                                                                    : 'Pembayaran telah terverifikasi. Pesanan Anda sedang disiapkan dan dikemas secara eksklusif.')
+                                                                                    ? (isEn
+                                                                                        ? 'Payment has been verified. Your order is being prepared by our boutique curator.'
+                                                                                        : 'Pembayaran telah terverifikasi. Pesanan Anda sedang disiapkan oleh kurator butik kami.')
+                                                                                    : (isEn
+                                                                                        ? 'Payment has been verified. Your order is being exclusively prepared and packed.'
+                                                                                        : 'Pembayaran telah terverifikasi. Pesanan Anda sedang disiapkan dan dikemas secara eksklusif.'))
                                                                                 : effectiveStatus === 'menunggu_konfirmasi'
-                                                                                    ? 'Pembayaran telah kami terima dan sedang menunggu konfirmasi admin Aroma Palace.'
-                                                                                    : 'Segera selesaikan pembayaran sebelum batas waktu berakhir.'}
+                                                                                    ? (isEn
+                                                                                        ? 'We have received your payment and it is awaiting confirmation from Aroma Palace admin.'
+                                                                                        : 'Pembayaran telah kami terima dan sedang menunggu konfirmasi admin Aroma Palace.')
+                                                                                    : (isEn
+                                                                                        ? 'Please complete your payment before the deadline expires.'
+                                                                                        : 'Segera selesaikan pembayaran sebelum batas waktu berakhir.')}
                                                             </p>
                                                             {isPendingPayment ? (
                                                                 <Link
                                                                     href={`/payment/${selectedOrder.order_number}`}
                                                                     className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 pt-0.5"
                                                                 >
-                                                                    <span>Selesaikan Pembayaran →</span>
+                                                                    <span>{t('orders.finish_payment')}</span>
                                                                 </Link>
                                                             ) : isPickup ? (
                                                                 selectedOrder.store?.gmaps_link ? (
@@ -1174,11 +1262,11 @@ export default function OrdersPage({
                                                                         rel="noopener noreferrer"
                                                                         className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 pt-0.5"
                                                                     >
-                                                                        <span>Petunjuk Lokasi Butik →</span>
+                                                                        <span>{t('orders.store_directions')}</span>
                                                                     </a>
                                                                 ) : (
                                                                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 cursor-default pt-0.5">
-                                                                        <span>Ambil di Butik →</span>
+                                                                        <span>{t('orders.pickup_now')}</span>
                                                                     </span>
                                                                 )
                                                             ) : (selectedOrder.tracking_number || effectiveStatus === 'dikirim' || effectiveStatus === 'selesai' || hasDelivered) ? (
@@ -1187,7 +1275,7 @@ export default function OrdersPage({
                                                                     onClick={() => handleOpenTracking(selectedOrder)}
                                                                     className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline pt-0.5 cursor-pointer"
                                                                 >
-                                                                    <span>Lacak Pesanan →</span>
+                                                                    <span>{t('orders.track_order')}</span>
                                                                 </button>
                                                             ) : null}
                                                         </div>
@@ -1199,7 +1287,9 @@ export default function OrdersPage({
                                         {/* Ordered Products Section */}
                                         <div className="pt-4 border-t border-border/80 space-y-3">
                                             <div className="flex items-center justify-between text-xs">
-                                                <span className="text-muted-foreground">Produk yang dipesan</span>
+                                                <span className="text-muted-foreground">
+                                                    {isEn ? 'Ordered Items' : 'Produk yang dipesan'}
+                                                </span>
                                             </div>
 
                                             <div className="space-y-3">
@@ -1224,7 +1314,7 @@ export default function OrdersPage({
                                                                     {formatProductName(item.product_name)}
                                                                 </h4>
                                                                 <div className="text-[11px] text-muted-foreground">
-                                                                    1 produk ({formatVolume(item.volume)}{item.variant_name ? ` • ${item.variant_name}` : ''})
+                                                                    {isEn ? '1 item' : '1 produk'} ({formatVolume(item.volume)}{item.variant_name ? ` • ${item.variant_name}` : ''})
                                                                 </div>
                                                                 <div className="text-[11px] text-muted-foreground">
                                                                     {item.quantity} × {item.price_formatted}
@@ -1240,7 +1330,7 @@ export default function OrdersPage({
 
                                             <div className="flex items-center justify-between pt-3 border-t border-border/80 text-xs">
                                                 <span className="text-muted-foreground">
-                                                    Total Pesanan ({selectedOrder.items_count} barang)
+                                                    {t('orders.total_order_items', { count: selectedOrder.items_count })}
                                                 </span>
                                                 <span className="font-bold text-foreground">
                                                     {selectedOrder.total_amount_formatted}
@@ -1255,7 +1345,7 @@ export default function OrdersPage({
                                     <div className="rounded-lg border border-border/80 bg-card/60 backdrop-blur-xs p-5 sm:p-6 shadow-none space-y-4 text-xs">
                                         <div className="flex items-center justify-between">
                                             <span className="text-muted-foreground">
-                                                Subtotal ({selectedOrder.items_count} Barang)
+                                                Subtotal ({selectedOrder.items_count} {isEn ? (selectedOrder.items_count === 1 ? 'Item' : 'Items') : 'Barang'})
                                             </span>
                                             <span className="text-foreground font-medium">
                                                 {selectedOrder.subtotal_formatted}
@@ -1263,15 +1353,17 @@ export default function OrdersPage({
                                         </div>
 
                                         <div className="flex items-center justify-between">
-                                            <span className="text-muted-foreground">Total Ongkos Kirim</span>
+                                            <span className="text-muted-foreground">{t('orders.total_shipping')}</span>
                                             <span className="text-foreground font-medium">
-                                                {selectedOrder.shipping_cost_formatted || 'Gratis'}
+                                                {selectedOrder.shipping_cost === 0 || !selectedOrder.shipping_cost_formatted || selectedOrder.shipping_cost_formatted === 'Gratis'
+                                                    ? (isEn ? 'Free' : 'Gratis')
+                                                    : selectedOrder.shipping_cost_formatted}
                                             </span>
                                         </div>
 
                                         {(selectedOrder.bogo_discount ?? 0) > 0 && (
                                             <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-semibold bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-md">
-                                                <span>🎁 Promo Buy 1 Get 1</span>
+                                                <span>🎁 {isEn ? 'Buy 1 Get 1 Promo' : 'Promo Buy 1 Get 1'}</span>
                                                 <span className="font-bold">
                                                     -{selectedOrder.bogo_discount_formatted}
                                                 </span>
@@ -1282,7 +1374,9 @@ export default function OrdersPage({
                                             <div className="space-y-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 p-2.5">
                                                 <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-semibold">
                                                     <span>
-                                                        {selectedOrder.voucher_code ? `Diskon Voucher (${selectedOrder.voucher_code})` : 'Diskon Promo'}
+                                                        {selectedOrder.voucher_code
+                                                            ? (isEn ? `Voucher Discount (${selectedOrder.voucher_code})` : `Diskon Voucher (${selectedOrder.voucher_code})`)
+                                                            : (isEn ? 'Promo Discount' : 'Diskon Promo')}
                                                     </span>
                                                     <span className="font-bold">
                                                         -{selectedOrder.voucher_discount_formatted || selectedOrder.discount_amount_formatted}
@@ -1305,7 +1399,7 @@ export default function OrdersPage({
 
                                         <div className="flex items-center justify-between text-muted-foreground">
                                             <span className="inline-flex items-center gap-1">
-                                                <span>Biaya Layanan</span>
+                                                <span>{isEn ? 'Service Fee' : 'Biaya Layanan'}</span>
                                                 <Info className="w-3.5 h-3.5" />
                                             </span>
                                             <span>Rp0</span>
@@ -1313,14 +1407,14 @@ export default function OrdersPage({
 
                                         <div className="flex items-center justify-between text-muted-foreground">
                                             <span className="inline-flex items-center gap-1">
-                                                <span>Ongkos Pembayaran</span>
+                                                <span>{t('orders.payment_fee')}</span>
                                                 <Info className="w-3.5 h-3.5" />
                                             </span>
                                             <span>Rp0</span>
                                         </div>
 
                                         <div className="pt-4 border-t border-border/80 flex items-center justify-between">
-                                            <span className="font-bold text-foreground text-sm">Total Belanja</span>
+                                            <span className="font-bold text-foreground text-sm">{t('orders.total_spending')}</span>
                                             <span className="font-extrabold text-[#4A070B] dark:text-[#E8D0BA] text-lg sm:text-xl">
                                                 {selectedOrder.total_amount_formatted}
                                             </span>
@@ -1445,7 +1539,7 @@ export default function OrdersPage({
                                     type="button"
                                     onClick={() => setInvoiceModalOrder(null)}
                                     className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-muted/70 transition-colors cursor-pointer"
-                                    aria-label="Tutup"
+                                    aria-label={isEn ? 'Close' : 'Tutup'}
                                 >
                                     <X className="w-5 h-5" />
                                 </button>
@@ -1457,7 +1551,9 @@ export default function OrdersPage({
                             {iframeLoading && (
                                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/90 z-10 gap-2">
                                     <Loader2 className="w-8 h-8 animate-spin text-[#4A070B]" />
-                                    <span className="text-xs text-muted-foreground font-medium">Memuat invoice...</span>
+                                    <span className="text-xs text-muted-foreground font-medium">
+                                        {isEn ? 'Loading invoice...' : 'Memuat invoice...'}
+                                    </span>
                                 </div>
                             )}
                             <iframe
