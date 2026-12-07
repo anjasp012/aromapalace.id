@@ -180,7 +180,7 @@ class Voucher extends Model
                 }
                 if (! $hasApplicableProduct) {
                     return false;
-                }   
+                }
                 if ($this->min_order_amount > 0 && $applicableSubtotal < $this->min_order_amount) {
                     return false;
                 }
@@ -338,6 +338,51 @@ class Voucher extends Model
         return $isEn
             ? 'Rp '.number_format($this->value, 0, ',', '.').' Off'
             : 'Potongan Rp '.number_format($this->value, 0, ',', '.');
+    }
+
+    /**
+     * Validate whether an applied voucher code remains eligible against current cart/checkout items.
+     *
+     * @param  array<int, array<string, mixed>>  $availableVouchers
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array{code: string, removed_reason: string|null}
+     */
+    public static function resolveAppliedVoucherState(string $appliedVoucher, array $availableVouchers, array $items, bool $isEn = false): array
+    {
+        $code = strtoupper(trim($appliedVoucher));
+        if ($code === '' || empty($items)) {
+            return ['code' => '', 'removed_reason' => null];
+        }
+
+        $matched = null;
+        foreach ($availableVouchers as $av) {
+            if (strtoupper(trim((string) ($av['code'] ?? ''))) === $code) {
+                $matched = $av;
+                break;
+            }
+        }
+
+        if (! $matched) {
+            return [
+                'code' => '',
+                'removed_reason' => $isEn
+                    ? "Voucher {$code} was removed because it is no longer valid or has already been used."
+                    : "Voucher {$code} dilepas karena sudah tidak berlaku atau telah digunakan.",
+            ];
+        }
+
+        if (! ($matched['is_eligible'] ?? false)) {
+            $reason = (string) ($matched['reason_ineligible'] ?? ($isEn ? 'minimum spend not met' : 'syarat belanja belum terpenuhi'));
+
+            return [
+                'code' => '',
+                'removed_reason' => $isEn
+                    ? "Voucher {$code} was removed because requirements are no longer met ({$reason})."
+                    : "Voucher {$code} dilepas otomatis karena tidak memenuhi syarat ({$reason}).",
+            ];
+        }
+
+        return ['code' => $code, 'removed_reason' => null];
     }
 
     /**

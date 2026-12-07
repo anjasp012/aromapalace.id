@@ -257,10 +257,18 @@ class CartController extends Controller
             $appliedVoucher = strtoupper(trim((string) $request->query('voucher')));
             session(['applied_voucher' => $appliedVoucher]);
         }
-        if ($appliedVoucher !== '' && in_array($appliedVoucher, $usedVoucherCodes, true)) {
+
+        $voucherState = Voucher::resolveAppliedVoucherState(
+            (string) $appliedVoucher,
+            $availableVouchers,
+            $items,
+            app()->getLocale() === 'en'
+        );
+
+        if ($voucherState['code'] === '' && $appliedVoucher !== '') {
             session()->forget('applied_voucher');
-            $appliedVoucher = '';
         }
+        $appliedVoucher = $voucherState['code'];
 
         return Inertia::render('cart', [
             'items' => $items,
@@ -273,6 +281,7 @@ class CartController extends Controller
             'total' => $netSubtotal,
             'total_formatted' => $formattedNetSubtotal,
             'initial_voucher' => $appliedVoucher,
+            'voucher_removed_reason' => $voucherState['removed_reason'],
             'available_vouchers' => $availableVouchers,
             'has_unavailable_items' => $hasUnavailableItems,
         ]);
@@ -421,6 +430,7 @@ class CartController extends Controller
     public function clear(Request $request): RedirectResponse
     {
         $request->user()->cartItems()->delete();
+        $request->session()->forget('applied_voucher');
 
         $isEn = app()->getLocale() === 'en';
 
@@ -460,12 +470,50 @@ class CartController extends Controller
                     }
                 }
 
+                if ($voucher->starts_at && now()->lt($voucher->starts_at)) {
+                    return back()->with('error', $isEn ? "Voucher {$voucher->code} is not active yet." : "Voucher {$voucher->code} belum dapat digunakan.");
+                }
+
+                if ($voucher->expires_at && now()->gt($voucher->expires_at)) {
+                    return back()->with('error', $isEn ? "Voucher {$voucher->code} has expired." : "Voucher {$voucher->code} telah kedaluwarsa.");
+                }
+
+                if ($voucher->usage_limit !== null && $voucher->used_count >= $voucher->usage_limit) {
+                    return back()->with('error', $isEn ? "Voucher {$voucher->code} has reached its usage limit." : "Voucher {$voucher->code} telah mencapai batas kuota penggunaan.");
+                }
+
+                $user = $request->user();
+                $cartRecords = $user ? $user->cartItems()->with(['variant', 'product'])->get() : collect();
+                $cartProductIds = $cartRecords->pluck('product_id')->map(fn ($id) => (int) $id)->all();
+
                 if ($voucher->applicable_type === 'specific' && ! empty($voucher->applicable_product_ids)) {
-                    $user = $request->user();
-                    $cartProductIds = $user ? $user->cartItems()->pluck('product_id')->map(fn ($id) => (int) $id)->all() : [];
                     $allowedIds = array_map('intval', (array) $voucher->applicable_product_ids);
                     if (empty(array_intersect($cartProductIds, $allowedIds))) {
                         return back()->with('error', $isEn ? "Voucher '{$voucher->code}' is only valid for specific products." : "Voucher '{$voucher->code}' hanya berlaku untuk produk tertentu.");
+                    }
+                }
+
+                if ($cartRecords->isNotEmpty() && $voucher->min_order_amount > 0) {
+                    $allowedIds = $voucher->applicable_type === 'specific' && ! empty($voucher->applicable_product_ids)
+                        ? array_map('intval', (array) $voucher->applicable_product_ids)
+                        : null;
+                    $applicableSubtotal = 0;
+                    foreach ($cartRecords as $rec) {
+                        if (! $rec->product || $rec->product->is_draft) {
+                            continue;
+                        }
+                        if ($allowedIds !== null && ! in_array((int) $rec->product_id, $allowedIds, true)) {
+                            continue;
+                        }
+                        $unitPrice = $rec->variant ? (int) $rec->variant->price : 0;
+                        $bogoCalc = CatalogService::calculateBogoForItem((bool) $rec->product->is_bogo, $unitPrice, (int) $rec->quantity);
+                        $applicableSubtotal += $bogoCalc['effective_total'];
+                    }
+
+                    if ($applicableSubtotal < $voucher->min_order_amount) {
+                        $minFormatted = 'Rp '.number_format($voucher->min_order_amount, 0, ',', '.');
+
+                        return back()->with('error', $isEn ? "Minimum spend for voucher {$voucher->code} is {$minFormatted}." : "Minimal belanja untuk voucher {$voucher->code} adalah {$minFormatted}.");
                     }
                 }
 

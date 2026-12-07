@@ -275,6 +275,20 @@ class CheckoutController extends Controller
             ];
         })->values();
 
+        $voucherState = Voucher::resolveAppliedVoucherState(
+            (string) $initialVoucher,
+            $availableVouchers->all(),
+            $items,
+            app()->getLocale() === 'en'
+        );
+
+        if ($voucherState['code'] === '' && $initialVoucher !== '') {
+            session()->forget('applied_voucher');
+            $initialVoucher = '';
+            $discountAmount = 0;
+            $total = $netSubtotal;
+        }
+
         $stores = Store::query()->orderBy('id')->get()->map(fn (Store $s) => [
             'id' => $s->id,
             'name' => $s->name,
@@ -347,6 +361,7 @@ class CheckoutController extends Controller
             'total' => max(0, $total + $initialShippingCost),
             'total_formatted' => 'Rp '.number_format(max(0, $total + $initialShippingCost), 0, ',', '.'),
             'initial_voucher' => $initialVoucher,
+            'voucher_removed_reason' => $voucherState['removed_reason'],
             'available_vouchers' => $availableVouchers,
             'stores' => $stores,
             'payment_methods' => $paymentMethods,

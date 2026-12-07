@@ -312,3 +312,70 @@ test('checkout applies bogo discount, stacks voucher on net subtotal, and decrem
         ->and($order->total_amount)->toBe(380000)
         ->and($variant->fresh()->stock)->toBe(8);
 });
+
+test('cart auto-removes applied voucher when item removal drops subtotal below min_order_amount', function () {
+    $user = User::factory()->create();
+    $brand = Brand::firstOrCreate(['slug' => 'emper'], ['name' => 'Emper']);
+
+    $product = Product::create([
+        'name' => 'Emper Voucher Revalidate Test',
+        'slug' => 'emper-voucher-revalidate-test',
+        'brand_id' => $brand->id,
+        'is_draft' => false,
+    ]);
+    $variant = ProductVariant::create([
+        'product_id' => $product->id,
+        'name' => '100ml',
+        'volume' => 100,
+        'price' => 600000,
+        'stock' => 10,
+    ]);
+
+    $cartItem = CartItem::create([
+        'user_id' => $user->id,
+        'product_id' => $product->id,
+        'variant_id' => $variant->id,
+        'quantity' => 2,
+    ]);
+
+    $voucher = Voucher::create([
+        'code' => 'SPEND1JT',
+        'name' => 'Spend 1M Disc 15%',
+        'type' => 'percentage',
+        'discount_target' => 'subtotal',
+        'value' => 15,
+        'min_order_amount' => 1000000,
+        'is_active' => true,
+        'voucher_type' => 'biasa',
+        'applicable_type' => 'all',
+    ]);
+
+    // Apply voucher while subtotal is 1.200.000 (>= 1.000.000)
+    $this->actingAs($user)->post(route('cart.voucher.apply'), [
+        'code' => $voucher->code,
+    ])->assertSessionHas('applied_voucher', 'SPEND1JT');
+
+    // Decrease quantity from 2 to 1 so subtotal drops to 600.000 (< 1.000.000)
+    $this->actingAs($user)->patch(route('cart.update', $cartItem->id), [
+        'quantity' => 1,
+    ])->assertRedirect();
+
+    // Viewing cart should auto-detach the voucher and surface removal reason
+    $this->actingAs($user)->get(route('cart.index'))
+        ->assertOk()
+        ->assertSessionMissing('applied_voucher')
+        ->assertInertia(fn ($page) => $page
+            ->where('initial_voucher', '')
+            ->where('subtotal', 600000)
+            ->where('voucher_removed_reason', fn ($val) => is_string($val) && str_contains($val, 'SPEND1JT'))
+        );
+
+    // Re-adding quantity back to 2 lets the user re-apply cleanly
+    $this->actingAs($user)->patch(route('cart.update', $cartItem->id), [
+        'quantity' => 2,
+    ])->assertRedirect();
+
+    $this->actingAs($user)->post(route('cart.voucher.apply'), [
+        'code' => $voucher->code,
+    ])->assertSessionHas('applied_voucher', 'SPEND1JT');
+});

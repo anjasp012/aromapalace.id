@@ -73,6 +73,7 @@ interface CartPageProps {
     total: number;
     total_formatted: string;
     initial_voucher?: string;
+    voucher_removed_reason?: string | null;
     available_vouchers?: AvailableVoucher[];
     has_unavailable_items?: boolean;
 }
@@ -87,6 +88,7 @@ export default function CartPage({
     total = 0,
     total_formatted = 'Rp 0',
     initial_voucher = '',
+    voucher_removed_reason = null,
     available_vouchers = [],
     has_unavailable_items = false,
 }: Partial<CartPageProps>) {
@@ -122,48 +124,116 @@ export default function CartPage({
         return isShippingVoucher(cartAppliedVoucherObj);
     }, [cartAppliedVoucherObj]);
 
-    // Auto apply saved voucher on initial load or prop change
+    // Re-validate and recalculate applied voucher whenever cart items, subtotal, or available vouchers change
     useEffect(() => {
+        if (voucher_removed_reason) {
+            setVoucherApplied(false);
+            setVoucherDiscount(0);
+            setVoucherCode('');
+            setVoucherSuccess(null);
+            setVoucherError(voucher_removed_reason);
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('aromapalace_applied_voucher');
+            }
+            return;
+        }
+
         const codeToApply = (
             initial_voucher ||
             voucherCode ||
             (typeof window !== 'undefined' ? localStorage.getItem('aromapalace_applied_voucher') || '' : '')
         ).toUpperCase().trim();
 
-        if (codeToApply && available_vouchers && available_vouchers.length > 0) {
-            const found = available_vouchers.find((v) => v.code.toUpperCase() === codeToApply);
-            if (found) {
-                const effectiveSubtotal = net_subtotal ?? Math.max(0, subtotal - bogo_discount);
-                let applicableSubtotal = effectiveSubtotal;
-                if (found.applicable_type === 'specific' && found.applicable_product_ids && found.applicable_product_ids.length > 0) {
-                    const matchingItems = (items || []).filter((it) => found.applicable_product_ids?.includes(it.product_id));
-                    if (matchingItems.length === 0) return;
-                    applicableSubtotal = matchingItems.reduce((acc, it) => acc + (it.effective_total ?? it.total_price), 0);
-                }
+        const detachVoucher = (reason?: string | null) => {
+            setVoucherApplied(false);
+            setVoucherDiscount(0);
+            setVoucherCode('');
+            setVoucherSuccess(null);
+            if (reason !== undefined) {
+                setVoucherError(reason);
+            }
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('aromapalace_applied_voucher');
+            }
+            if (initial_voucher) {
+                router.delete('/cart/voucher', {
+                    preserveScroll: true,
+                    preserveState: true,
+                    only: ['initial_voucher'],
+                });
+            }
+        };
 
-                if (applicableSubtotal >= found.min_order_amount) {
-                    const shipping = isShippingVoucher(found);
-                    let disc = 0;
-                    if (!shipping) {
-                        if (found.type === 'fixed') {
-                            disc = Math.min(applicableSubtotal, found.value);
-                        } else {
-                            disc = Math.round(applicableSubtotal * (found.value / 100));
-                            if (found.max_discount_amount && found.max_discount_amount > 0) {
-                                disc = Math.min(disc, found.max_discount_amount);
-                            }
-                        }
-                    }
-                    setVoucherCode(found.code);
-                    setVoucherApplied(true);
-                    setVoucherDiscount(disc);
-                    if (typeof window !== 'undefined') {
-                        localStorage.setItem('aromapalace_applied_voucher', found.code);
-                    }
+        if (!items || items.length === 0) {
+            if (codeToApply) {
+                detachVoucher(null);
+            } else {
+                setVoucherApplied(false);
+                setVoucherDiscount(0);
+            }
+            return;
+        }
+
+        if (!codeToApply) {
+            setVoucherApplied(false);
+            setVoucherDiscount(0);
+            return;
+        }
+
+        const found = available_vouchers?.find((v) => v.code.toUpperCase() === codeToApply);
+        if (!found) {
+            detachVoucher(
+                isEn
+                    ? `Voucher "${codeToApply}" was removed because it is no longer valid.`
+                    : `Voucher "${codeToApply}" dilepas karena sudah tidak berlaku.`
+            );
+            return;
+        }
+
+        const effectiveSubtotal = net_subtotal ?? Math.max(0, subtotal - bogo_discount);
+        let applicableSubtotal = effectiveSubtotal;
+        if (found.applicable_type === 'specific' && found.applicable_product_ids && found.applicable_product_ids.length > 0) {
+            const matchingItems = (items || []).filter((it) => found.applicable_product_ids?.includes(it.product_id));
+            if (matchingItems.length === 0) {
+                detachVoucher(
+                    isEn
+                        ? `Voucher "${found.code}" was removed because the required product is no longer in your cart.`
+                        : `Voucher "${found.code}" dilepas otomatis karena produk yang disyaratkan sudah tidak ada di keranjang.`
+                );
+                return;
+            }
+            applicableSubtotal = matchingItems.reduce((acc, it) => acc + (it.effective_total ?? it.total_price), 0);
+        }
+
+        if (applicableSubtotal < found.min_order_amount) {
+            detachVoucher(
+                isEn
+                    ? `Voucher "${found.code}" was removed because minimum spend of ${found.min_order_amount_formatted} is no longer met.`
+                    : `Voucher "${found.code}" dilepas otomatis karena minimal belanja ${found.min_order_amount_formatted} belum terpenuhi.`
+            );
+            return;
+        }
+
+        const shipping = isShippingVoucher(found);
+        let disc = 0;
+        if (!shipping) {
+            if (found.type === 'fixed') {
+                disc = Math.min(applicableSubtotal, found.value);
+            } else {
+                disc = Math.round(applicableSubtotal * (found.value / 100));
+                if (found.max_discount_amount && found.max_discount_amount > 0) {
+                    disc = Math.min(disc, found.max_discount_amount);
                 }
             }
         }
-    }, [initial_voucher, available_vouchers, subtotal, items]);
+        setVoucherCode(found.code);
+        setVoucherApplied(true);
+        setVoucherDiscount(disc);
+        setVoucherError(null);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('aromapalace_applied_voucher', found.code);
+        }
+    }, [initial_voucher, voucher_removed_reason, available_vouchers, subtotal, net_subtotal, bogo_discount, items, isEn]);
 
     const handleUpdateQuantity = (item: CartItemData, newQty: number) => {
         if (newQty < 1 || newQty > 20) return;
