@@ -233,9 +233,9 @@ function parseFiltersFromUrl(
         if (!isNaN(parsed) && parsed > 0) minRating = parsed;
     }
 
-    // 9. Discount / Buy 1 Get 1 / Promo Filters
+    // 9. Discount / Buy 1 Get 1 / Promo Filters (mutually exclusive)
     const onlyDiscount = searchParams.get('discount') === '1' || searchParams.get('discount') === 'true' || searchParams.get('promo') === '1';
-    const onlyBogo = searchParams.get('bogo') === '1' || searchParams.get('bogo') === 'true' || searchParams.get('is_bogo') === '1';
+    const onlyBogo = !onlyDiscount && (searchParams.get('bogo') === '1' || searchParams.get('bogo') === 'true' || searchParams.get('is_bogo') === '1');
 
     // 10. Sort By (Harga Terendah, Harga Tertinggi, Nama A - Z, Nama Z - A)
     let sortBy: string = 'price-asc';
@@ -412,7 +412,7 @@ export default function Products({
                 customMax: serverFilters.customMax || '',
                 minRating: serverFilters.minRating || 0,
                 onlyDiscount: serverFilters.onlyDiscount ?? false,
-                onlyBogo: serverFilters.onlyBogo ?? false,
+                onlyBogo: Boolean(!(serverFilters.onlyDiscount ?? false) && (serverFilters.onlyBogo ?? false)),
                 sortBy: serverFilters.sortBy && serverFilters.sortBy !== 'featured' ? serverFilters.sortBy : 'price-asc',
             };
         }
@@ -743,7 +743,7 @@ export default function Products({
                 customMax: serverFilters.customMax || '',
                 minRating: serverFilters.minRating || 0,
                 onlyDiscount: serverFilters.onlyDiscount ?? false,
-                onlyBogo: serverFilters.onlyBogo ?? false,
+                onlyBogo: Boolean(!(serverFilters.onlyDiscount ?? false) && (serverFilters.onlyBogo ?? false)),
                 sortBy: serverFilters.sortBy && serverFilters.sortBy !== 'featured' ? serverFilters.sortBy : 'price-asc',
             }
             : parseFiltersFromUrl(
@@ -1553,7 +1553,15 @@ export default function Products({
                     </button>
                     <button
                         type="button"
-                        onClick={() => setOnlyDiscount((prev) => !prev)}
+                        onClick={() => {
+                            if (onlyDiscount && !onlyBogo) {
+                                setOnlyDiscount(false);
+                                setOnlyBogo(false);
+                            } else {
+                                setOnlyDiscount(true);
+                                setOnlyBogo(false);
+                            }
+                        }}
                         className={`px-2.5 py-1.5 rounded-md text-[10.5px] border transition cursor-pointer text-center shadow-none flex items-center justify-center gap-1 ${onlyDiscount
                             ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
                             : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'
@@ -1564,7 +1572,15 @@ export default function Products({
                     </button>
                     <button
                         type="button"
-                        onClick={() => setOnlyBogo((prev) => !prev)}
+                        onClick={() => {
+                            if (onlyBogo && !onlyDiscount) {
+                                setOnlyDiscount(false);
+                                setOnlyBogo(false);
+                            } else {
+                                setOnlyBogo(true);
+                                setOnlyDiscount(false);
+                            }
+                        }}
                         className={`px-2.5 py-1.5 rounded-md text-[10.5px] border transition cursor-pointer text-center shadow-none flex items-center justify-center gap-1 ${onlyBogo
                             ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
                             : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'

@@ -176,7 +176,7 @@ export default function ProductQuickViewModal({
                                 </Badge>
                             )}
                             {product.is_bogo && (
-                                <Badge className="text-[10px] bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] font-bold tracking-wide border border-[#C5A059]/60 shadow-xs">
+                                <Badge className="text-[10px] bg-yellow-400 hover:bg-yellow-400 text-neutral-950 font-bold tracking-wide border border-yellow-500/80 shadow-xs">
                                     {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                                 </Badge>
                             )}

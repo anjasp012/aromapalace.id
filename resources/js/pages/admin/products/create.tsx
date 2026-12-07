@@ -844,7 +844,7 @@ export default function AdminProductCreate({
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-1.5">
                                                 <span className="font-semibold text-xs text-foreground">Buy 1 Get 1</span>
-                                                <Badge className="text-[9px] bg-[#4A070B] hover:bg-[#4A070B] text-[#F5DFA6] border-0 py-0 h-4 font-bold">
+                                                <Badge className="text-[9px] bg-yellow-400 hover:bg-yellow-400 text-neutral-950 border border-yellow-500/80 py-0 h-4 font-bold">
                                                     BOGO
                                                 </Badge>
                                             </div>

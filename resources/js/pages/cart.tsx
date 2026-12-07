@@ -483,7 +483,7 @@ export default function CartPage({
                                                             {formatProductName(product.name)}
                                                         </Link>
                                                         {item.is_bogo && (
-                                                            <Badge className="text-[10px] bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] border border-[#C5A059]/60 font-bold">
+                                                            <Badge className="text-[10px] bg-yellow-400 hover:bg-yellow-400 text-neutral-950 border border-yellow-500/80 font-bold">
                                                                 🎁 {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                                                             </Badge>
                                                         )}
