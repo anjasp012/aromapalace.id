@@ -142,6 +142,7 @@ class ProductController extends Controller
                 'is_new_arrivals' => (bool) $product->is_new_arrivals,
                 'is_best_sellers' => (bool) $product->is_best_sellers,
                 'is_special_offers' => (bool) $product->is_special_offers,
+                'is_bogo' => (bool) $product->is_bogo,
                 'is_draft' => (bool) $product->is_draft,
                 'created_at' => $product->created_at?->format('d M Y'),
                 'is_deleted' => (bool) $product->deleted_at,
@@ -220,6 +221,7 @@ class ProductController extends Controller
             'is_new_arrivals' => ['nullable', 'boolean'],
             'is_best_sellers' => ['nullable', 'boolean'],
             'is_special_offers' => ['nullable', 'boolean'],
+            'is_bogo' => ['nullable', 'boolean'],
             'is_draft' => ['nullable', 'boolean'],
             'images' => ['nullable', 'array'],
             'images.*' => ['nullable'],
@@ -319,6 +321,7 @@ class ProductController extends Controller
                 'is_new_arrivals' => $request->boolean('is_new_arrivals'),
                 'is_best_sellers' => $request->boolean('is_best_sellers'),
                 'is_special_offers' => $request->boolean('is_special_offers'),
+                'is_bogo' => $request->boolean('is_bogo'),
                 'is_draft' => $request->boolean('is_draft'),
             ]);
 
@@ -579,6 +582,7 @@ class ProductController extends Controller
                 'is_new_arrivals' => (bool) $product->is_new_arrivals,
                 'is_best_sellers' => (bool) $product->is_best_sellers,
                 'is_special_offers' => (bool) $product->is_special_offers,
+                'is_bogo' => (bool) $product->is_bogo,
                 'is_draft' => (bool) $product->is_draft,
                 'images' => $product->galleries->pluck('image')->reject(fn ($img) => empty($img) || str_contains((string) $img, 'unsplash.com'))->values()->all(),
                 'variants' => $product->variants->map(fn (ProductVariant $variant) => [
@@ -622,6 +626,7 @@ class ProductController extends Controller
             'is_new_arrivals' => ['nullable', 'boolean'],
             'is_best_sellers' => ['nullable', 'boolean'],
             'is_special_offers' => ['nullable', 'boolean'],
+            'is_bogo' => ['nullable', 'boolean'],
             'is_draft' => ['nullable', 'boolean'],
             'existing_images' => ['nullable', 'array'],
             'existing_images.*' => ['string'],
@@ -729,6 +734,7 @@ class ProductController extends Controller
                 'is_new_arrivals' => $request->boolean('is_new_arrivals'),
                 'is_best_sellers' => $request->boolean('is_best_sellers'),
                 'is_special_offers' => $request->boolean('is_special_offers'),
+                'is_bogo' => $request->boolean('is_bogo'),
                 'is_draft' => $request->boolean('is_draft'),
             ]);
 

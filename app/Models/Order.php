@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $expired_at
  * @property int $subtotal
  * @property int $discount_amount
+ * @property int $bogo_discount
  * @property string|null $voucher_code
  * @property int|null $voucher_id
  * @property string $delivery_type
@@ -93,6 +94,7 @@ use Illuminate\Support\Carbon;
     'expired_at',
     'subtotal',
     'discount_amount',
+    'bogo_discount',
     'voucher_code',
     'voucher_id',
     'total_amount',
@@ -122,6 +124,7 @@ class Order extends Model
             'shipping_cost' => 'integer',
             'subtotal' => 'integer',
             'discount_amount' => 'integer',
+            'bogo_discount' => 'integer',
             'voucher_id' => 'integer',
             'total_amount' => 'integer',
             'latitude' => 'float',

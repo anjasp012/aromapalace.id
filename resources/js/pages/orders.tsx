@@ -100,6 +100,10 @@ interface OrderData {
     subtotal_formatted?: string;
     discount_amount?: number;
     discount_amount_formatted?: string;
+    bogo_discount?: number;
+    bogo_discount_formatted?: string;
+    voucher_discount?: number;
+    voucher_discount_formatted?: string;
     voucher_code?: string;
     voucher_id?: number | null;
     voucher?: OrderVoucherData | null;
@@ -1265,14 +1269,23 @@ export default function OrdersPage({
                                             </span>
                                         </div>
 
-                                        {selectedOrder.discount_amount && selectedOrder.discount_amount > 0 ? (
+                                        {(selectedOrder.bogo_discount ?? 0) > 0 && (
+                                            <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-semibold bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-md">
+                                                <span>🎁 Promo Buy 1 Get 1</span>
+                                                <span className="font-bold">
+                                                    -{selectedOrder.bogo_discount_formatted}
+                                                </span>
+                                            </div>
+                                        )}
+
+                                        {(selectedOrder.voucher_discount ?? selectedOrder.discount_amount ?? 0) > 0 && !(selectedOrder.bogo_discount && !selectedOrder.voucher_discount) ? (
                                             <div className="space-y-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 p-2.5">
                                                 <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-semibold">
                                                     <span>
-                                                        Diskon Voucher {selectedOrder.voucher_code ? `(${selectedOrder.voucher_code})` : ''}
+                                                        {selectedOrder.voucher_code ? `Diskon Voucher (${selectedOrder.voucher_code})` : 'Diskon Promo'}
                                                     </span>
                                                     <span className="font-bold">
-                                                        -{selectedOrder.discount_amount_formatted}
+                                                        -{selectedOrder.voucher_discount_formatted || selectedOrder.discount_amount_formatted}
                                                     </span>
                                                 </div>
                                                 {selectedOrder.voucher && (

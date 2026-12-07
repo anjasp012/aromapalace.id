@@ -172,7 +172,12 @@ export default function ProductQuickViewModal({
                             )}
                             {product.is_special_offers && (
                                 <Badge className="text-[10px] bg-[#8c263e] hover:bg-[#8c263e] text-white font-medium border-0 shadow-xs">
-                                    Special Offer
+                                    {isEn ? 'Special Offer' : 'Promo Spesial'}
+                                </Badge>
+                            )}
+                            {product.is_bogo && (
+                                <Badge className="text-[10px] bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] font-bold tracking-wide border border-[#C5A059]/60 shadow-xs">
+                                    {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                                 </Badge>
                             )}
                         </div>
@@ -215,6 +220,17 @@ export default function ProductQuickViewModal({
                                 </Badge>
                             )}
                         </div>
+
+                        {product.is_bogo && (
+                            <div className="rounded-lg border border-[#C5A059]/50 bg-[#4A070B]/5 dark:bg-[#E8D0BA]/10 px-3 py-2 text-[11px] text-[#4A070B] dark:text-[#E8D0BA] flex items-center gap-2">
+                                <span className="shrink-0">🎁</span>
+                                <span className="font-semibold leading-snug">
+                                    {isEn
+                                        ? 'Buy 1 Get 1 Promo: Add 2 pcs to cart and pay for only 1!'
+                                        : 'Promo Beli 1 Gratis 1: Masukkan 2 pcs ke keranjang, otomatis bayar 1 pcs!'}
+                                </span>
+                            </div>
+                        )}
 
                         <div className="text-xs sm:text-sm text-muted-foreground leading-relaxed pt-1">
                             {renderDescription(activeDescription)}

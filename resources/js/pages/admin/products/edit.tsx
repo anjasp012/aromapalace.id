@@ -71,6 +71,7 @@ interface ProductDetailProps {
     is_new_arrivals?: boolean;
     is_best_sellers?: boolean;
     is_special_offers?: boolean;
+    is_bogo?: boolean;
     is_draft?: boolean;
     images: string[];
     variants: VariantFormItem[];
@@ -123,6 +124,7 @@ export default function AdminProductEdit({
         is_new_arrivals: boolean;
         is_best_sellers: boolean;
         is_special_offers: boolean;
+        is_bogo: boolean;
         is_draft: boolean;
         existing_images: string[];
         images: File[];
@@ -140,6 +142,7 @@ export default function AdminProductEdit({
         is_new_arrivals: Boolean(product.is_new_arrivals),
         is_best_sellers: Boolean(product.is_best_sellers),
         is_special_offers: Boolean(product.is_special_offers),
+        is_bogo: Boolean(product.is_bogo),
         is_draft: Boolean(product.is_draft),
         existing_images: product.images || [],
         images: [],
@@ -865,7 +868,7 @@ export default function AdminProductEdit({
                                     </p>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
                                     {/* New Arrivals */}
                                     <div
                                         onClick={() => setData('is_new_arrivals', !data.is_new_arrivals)}
@@ -943,6 +946,33 @@ export default function AdminProductEdit({
                                             </div>
                                             <p className="text-[10px] text-muted-foreground leading-snug">
                                                 Tampil di menu SPECIAL OFFERS & tampilkan badge Spesial pada foto produk.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Buy 1 Get 1 */}
+                                    <div
+                                        onClick={() => setData('is_bogo', !data.is_bogo)}
+                                        className={`p-3 rounded-xl border cursor-pointer transition-all flex items-start gap-3 select-none ${data.is_bogo
+                                            ? 'bg-[#4A070B]/10 border-[#4A070B]/50 dark:bg-[#E8D0BA]/15'
+                                            : 'bg-card hover:bg-muted/40 border-border/70'
+                                            }`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={data.is_bogo}
+                                            onChange={(e) => setData('is_bogo', e.target.checked)}
+                                            className="mt-0.5 rounded text-[#4A070B] focus:ring-[#4A070B]"
+                                        />
+                                        <div className="space-y-1">
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="font-semibold text-xs text-foreground">Buy 1 Get 1</span>
+                                                <Badge className="text-[9px] bg-[#4A070B] hover:bg-[#4A070B] text-[#F5DFA6] border-0 py-0 h-4 font-bold">
+                                                    BOGO
+                                                </Badge>
+                                            </div>
+                                            <p className="text-[10px] text-muted-foreground leading-snug">
+                                                Otomatis beli 1 gratis 1 di keranjang &amp; checkout, serta tampil di Special Offers.
                                             </p>
                                         </div>
                                     </div>

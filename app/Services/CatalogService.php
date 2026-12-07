@@ -182,11 +182,12 @@ class CatalogService
             'is_new_arrivals' => (bool) $p->is_new_arrivals,
             'is_best_sellers' => (bool) $p->is_best_sellers,
             'is_special_offers' => (bool) $p->is_special_offers,
+            'is_bogo' => (bool) $p->is_bogo,
             'is_draft' => (bool) $p->is_draft,
             'isNew' => (bool) $p->is_new_arrivals,
             'image' => $primaryImg,
             'gallery' => $galleryImgs,
-            'tag' => $p->is_best_sellers ? 'Best Seller' : ($p->is_new_arrivals ? 'New Arrival' : ($p->is_special_offers ? 'Special Offer' : null)),
+            'tag' => $p->is_best_sellers ? 'Best Seller' : ($p->is_new_arrivals ? 'New Arrival' : ($p->is_bogo ? 'Buy 1 Get 1' : ($p->is_special_offers ? 'Special Offer' : null))),
             'mood' => null,
             'description' => $p->description,
             'description_en' => $p->description_en,
@@ -216,6 +217,32 @@ class CatalogService
                 'stock' => $v->stock,
                 'in_stock' => $v->stock > 0,
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Calculate Buy 1 Get 1 (BOGO) free quantity and discount for a cart/order line item.
+     *
+     * @return array{free_qty: int, discount: int, effective_total: int}
+     */
+    public static function calculateBogoForItem(bool $isBogo, int $unitPrice, int $quantity): array
+    {
+        $grossTotal = max(0, $unitPrice) * max(0, $quantity);
+        if (! $isBogo || $quantity < 2 || $unitPrice <= 0) {
+            return [
+                'free_qty' => 0,
+                'discount' => 0,
+                'effective_total' => $grossTotal,
+            ];
+        }
+
+        $freeQty = intdiv($quantity, 2);
+        $discount = min($grossTotal, $freeQty * $unitPrice);
+
+        return [
+            'free_qty' => $freeQty,
+            'discount' => $discount,
+            'effective_total' => max(0, $grossTotal - $discount),
         ];
     }
 

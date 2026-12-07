@@ -60,6 +60,7 @@ export interface FragranceDetail {
     is_new_arrivals?: boolean;
     is_best_sellers?: boolean;
     is_special_offers?: boolean;
+    is_bogo?: boolean;
     isNew?: boolean;
     image: string;
     gallery?: string[];
@@ -531,7 +532,12 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                 )}
                                 {product.is_special_offers && (
                                     <Badge className="text-[10px] bg-[#8c263e] hover:bg-[#8c263e] text-white font-medium border-0 shadow-xs">
-                                        Special Offer
+                                        {isEn ? 'Special Offer' : 'Promo Spesial'}
+                                    </Badge>
+                                )}
+                                {product.is_bogo && (
+                                    <Badge className="text-[10px] bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] font-bold tracking-wide border border-[#C5A059]/60 shadow-xs">
+                                        {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                                     </Badge>
                                 )}
                             </div>
@@ -629,7 +635,12 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                 )}
                                 {product.is_special_offers && (
                                     <Badge className="text-[10px] bg-[#8c263e] hover:bg-[#8c263e] text-white font-medium border-0 shadow-xs">
-                                        Special Offer
+                                        {isEn ? 'Special Offer' : 'Promo Spesial'}
+                                    </Badge>
+                                )}
+                                {product.is_bogo && (
+                                    <Badge className="text-[10px] bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] font-bold tracking-wide border border-[#C5A059]/60 shadow-xs">
+                                        {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                                     </Badge>
                                 )}
                             </div>
@@ -785,6 +796,25 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                                     ? 'Includes VAT & Free Delivery Nationwide'
                                     : 'Termasuk PPN & Pengiriman Gratis ke Seluruh Negeri'}
                             </p>
+                            {product.is_bogo && (
+                                <div className="mt-2 rounded-md border border-[#C5A059]/50 bg-[#4A070B]/5 dark:bg-[#E8D0BA]/10 px-3 py-2 text-xs text-[#4A070B] dark:text-[#E8D0BA] flex items-start gap-2">
+                                    <span className="shrink-0 mt-0.5">🎁</span>
+                                    <div className="space-y-0.5 leading-snug">
+                                        <p className="font-bold">
+                                            {isEn ? 'Promo Buy 1 Get 1 Active!' : 'Promo Beli 1 Gratis 1 Aktif!'}
+                                        </p>
+                                        <p className="text-[11px] opacity-90">
+                                            {quantity >= 2
+                                                ? (isEn
+                                                    ? `You get ${Math.floor(quantity / 2)} free unit(s) automatically in your cart!`
+                                                    : `Anda otomatis mendapat ${Math.floor(quantity / 2)} botol gratis di keranjang!`)
+                                                : (isEn
+                                                    ? 'Add at least 2 pcs to cart and pay for only 1 pcs automatically.'
+                                                    : 'Masukkan minimal 2 pcs ke keranjang, otomatis cukup bayar 1 pcs.')}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* Product Description */}
@@ -1099,7 +1129,7 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
             {/* LIGHTBOX DIALOG FOR MAIN IMAGE */}
             <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
                 <DialogContent
-                    className="w-fit max-w-[94vw] max-h-[94vh] p-2 sm:p-2.5 bg-background/95 backdrop-blur-md border border-border/80 rounded-2xl shadow-2xl flex flex-col items-center justify-center gap-2 overflow-hidden outline-none sm:max-w-none"
+                    className="w-fit max-w-[94vw] max-h-[94vh] p-1.5 sm:p-2 bg-background/95 backdrop-blur-md border border-border/80 rounded-2xl shadow-2xl flex flex-col items-center justify-center overflow-hidden outline-none sm:max-w-none"
                     showCloseButton={false}
                 >
                     <DialogHeader className="sr-only">
@@ -1108,11 +1138,11 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                     </DialogHeader>
 
                     {/* Main Image Stage in Lightbox - wraps image tightly */}
-                    <div className="relative inline-flex items-center justify-center max-w-full max-h-[82vh] rounded-xl overflow-hidden bg-black/5 dark:bg-black/30 select-none">
+                    <div className="relative inline-flex items-center justify-center max-w-full max-h-[85vh] rounded-xl overflow-hidden bg-black/5 dark:bg-black/30 select-none">
                         <img
                             src={activeImage}
                             alt={product.name}
-                            className="max-h-[76vh] sm:max-h-[80vh] max-w-[90vw] sm:max-w-[80vw] w-auto h-auto object-contain transition-all duration-300 drop-shadow-sm block"
+                            className="max-h-[78vh] sm:max-h-[82vh] max-w-[90vw] sm:max-w-[82vw] w-auto h-auto object-contain transition-all duration-300 drop-shadow-sm block"
                         />
 
                         {/* Close button inside image top-right */}
@@ -1160,31 +1190,6 @@ function ProductDetailContent({ product, relatedProducts }: ProductDetailPagePro
                             </div>
                         )}
                     </div>
-
-                    {/* Thumbnail strip in Lightbox if multiple images */}
-                    {images.length > 1 && (
-                        <div className="flex items-center justify-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
-                            {images.map((imgUrl, idx) => (
-                                <button
-                                    key={idx}
-                                    type="button"
-                                    onClick={() => setActiveImageIndex(idx)}
-                                    className={cn(
-                                        'relative w-10 h-10 sm:w-12 sm:h-12 rounded-lg overflow-hidden border transition-all shrink-0 cursor-pointer',
-                                        activeImageIndex === idx
-                                            ? 'border-[#4A070B] dark:border-[#E8D0BA] ring-2 ring-[#4A070B]/30 dark:ring-[#E8D0BA]/30 scale-105'
-                                            : 'border-border/80 opacity-60 hover:opacity-100 hover:border-foreground/40'
-                                    )}
-                                >
-                                    <img
-                                        src={imgUrl}
-                                        alt=""
-                                        className="w-full h-full object-cover"
-                                    />
-                                </button>
-                            ))}
-                        </div>
-                    )}
                 </DialogContent>
             </Dialog>
 

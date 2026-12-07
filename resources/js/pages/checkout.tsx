@@ -26,6 +26,12 @@ interface CheckoutItem {
     unit_price_formatted: string;
     total_price: number;
     total_price_formatted: string;
+    is_bogo?: boolean;
+    bogo_free_qty?: number;
+    bogo_discount?: number;
+    bogo_discount_formatted?: string;
+    effective_total?: number;
+    effective_total_formatted?: string;
     product: {
         id: number;
         name: string;
@@ -196,7 +202,7 @@ export const calcVoucherDiscount = (
     voucher: AvailableVoucher | null | undefined,
     subtotalAmt: number,
     shippingCostAmt: number,
-    cartItems: { product_id: number; total_price: number }[] = []
+    cartItems: { product_id: number; total_price: number; effective_total?: number }[] = []
 ): number => {
     if (!voucher) return 0;
 
@@ -204,7 +210,7 @@ export const calcVoucherDiscount = (
     if (voucher.applicable_type === 'specific' && voucher.applicable_product_ids && voucher.applicable_product_ids.length > 0) {
         const matchingItems = cartItems.filter((it) => voucher.applicable_product_ids?.includes(it.product_id));
         if (matchingItems.length === 0) return 0;
-        applicableSubtotal = matchingItems.reduce((acc, it) => acc + it.total_price, 0);
+        applicableSubtotal = matchingItems.reduce((acc, it) => acc + (it.effective_total ?? it.total_price), 0);
     }
 
     if (applicableSubtotal < voucher.min_order_amount) return 0;
@@ -233,6 +239,9 @@ interface CheckoutProps {
     items: CheckoutItem[];
     subtotal: number;
     subtotal_formatted: string;
+    bogo_discount?: number;
+    bogo_discount_formatted?: string;
+    net_subtotal?: number;
     shipping_fee: number;
     shipping_fee_formatted: string;
     discount_amount: number;
@@ -353,6 +362,9 @@ const getPaymentMeta = (code: string, icon?: string) => {
 export default function CheckoutPage({
     items = [],
     subtotal = 0,
+    bogo_discount = 0,
+    bogo_discount_formatted = 'Rp 0',
+    net_subtotal,
     initial_voucher = '',
     available_vouchers = [],
     stores = [],
@@ -688,6 +700,8 @@ export default function CheckoutPage({
     const [showVoucherModal, setShowVoucherModal] = useState(false);
 
     const numSubtotal = Number(subtotal) || 0;
+    const numBogoDiscount = Number(bogo_discount) || 0;
+    const numNetSubtotal = net_subtotal !== undefined ? Number(net_subtotal) : Math.max(0, numSubtotal - numBogoDiscount);
     const currentShippingCost = deliveryType === 'pickup' ? 0 : (Number(selectedCourier?.price) || 0);
 
     const appliedVoucherObj = useMemo(() => {
@@ -700,11 +714,11 @@ export default function CheckoutPage({
     }, [appliedVoucherObj]);
 
     const voucherDiscount = useMemo(() => {
-        return calcVoucherDiscount(appliedVoucherObj, numSubtotal, currentShippingCost, items);
-    }, [appliedVoucherObj, numSubtotal, currentShippingCost, items]);
+        return calcVoucherDiscount(appliedVoucherObj, numNetSubtotal, currentShippingCost, items);
+    }, [appliedVoucherObj, numNetSubtotal, currentShippingCost, items]);
 
     const numVoucherDiscount = Number(voucherDiscount) || 0;
-    const finalTotal = Math.max(0, numSubtotal - numVoucherDiscount + currentShippingCost);
+    const finalTotal = Math.max(0, numNetSubtotal - numVoucherDiscount + currentShippingCost);
     const finalTotalFormatted = 'Rp ' + finalTotal.toLocaleString('id-ID');
 
     const appliedVoucherLabel = useMemo(() => {
@@ -726,11 +740,11 @@ export default function CheckoutPage({
         if (codeToApply && available_vouchers && available_vouchers.length > 0) {
             const found = available_vouchers.find((v) => v.code.toUpperCase() === codeToApply);
             if (found) {
-                let applicableSubtotal = subtotal;
+                let applicableSubtotal = numNetSubtotal;
                 if (found.applicable_type === 'specific' && found.applicable_product_ids && found.applicable_product_ids.length > 0) {
                     const matchingItems = (items || []).filter((it) => found.applicable_product_ids?.includes(it.product_id));
                     if (matchingItems.length === 0) return;
-                    applicableSubtotal = matchingItems.reduce((acc, it) => acc + it.total_price, 0);
+                    applicableSubtotal = matchingItems.reduce((acc, it) => acc + (it.effective_total ?? it.total_price), 0);
                 }
 
                 if (applicableSubtotal >= found.min_order_amount) {
@@ -762,7 +776,7 @@ export default function CheckoutPage({
 
         const found = available_vouchers.find((v) => v.code.toUpperCase() === code);
         if (found) {
-            let applicableSubtotal = subtotal;
+            let applicableSubtotal = numNetSubtotal;
             if (found.applicable_type === 'specific' && found.applicable_product_ids && found.applicable_product_ids.length > 0) {
                 const matchingItems = (items || []).filter((it) => found.applicable_product_ids?.includes(it.product_id));
                 if (matchingItems.length === 0) {
@@ -774,7 +788,7 @@ export default function CheckoutPage({
                     setVoucherError(errMsg);
                     return;
                 }
-                applicableSubtotal = matchingItems.reduce((acc, it) => acc + it.total_price, 0);
+                applicableSubtotal = matchingItems.reduce((acc, it) => acc + (it.effective_total ?? it.total_price), 0);
             }
 
             if (applicableSubtotal < found.min_order_amount) {
@@ -1442,9 +1456,16 @@ export default function CheckoutPage({
                                                 )}
                                             </div>
                                             <div className="space-y-1.5 min-w-0 flex-1">
-                                                <h3 className="font-semibold text-xs sm:text-sm text-foreground">
-                                                    {formatProductName(item.product?.name)}
-                                                </h3>
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <h3 className="font-semibold text-xs sm:text-sm text-foreground">
+                                                        {formatProductName(item.product?.name)}
+                                                    </h3>
+                                                    {item.is_bogo && (
+                                                        <span className="inline-flex items-center text-[10px] font-bold bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] border border-[#C5A059]/60 px-1.5 py-0.5 rounded">
+                                                            🎁 {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <div className="flex items-center gap-1.5 flex-wrap">
                                                     <span className="text-[11px] text-muted-foreground">{isEn ? 'Size:' : 'Ukuran:'}</span>
                                                     <span className="inline-flex items-center text-[11px] font-semibold bg-muted/80 text-foreground border border-border/70 px-2 py-0.5 rounded-md">
@@ -1465,6 +1486,11 @@ export default function CheckoutPage({
                                                         </span>
                                                     )}
                                                 </div>
+                                                {item.is_bogo && (item.bogo_free_qty ?? 0) > 0 && (
+                                                    <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                                        ✓ {isEn ? `Free ${item.bogo_free_qty} pcs (-${item.bogo_discount_formatted})` : `Gratis ${item.bogo_free_qty} pcs (-${item.bogo_discount_formatted})`}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -1641,6 +1667,15 @@ export default function CheckoutPage({
                                             Rp {subtotal.toLocaleString('id-ID')}
                                         </span>
                                     </div>
+
+                                    {numBogoDiscount > 0 && (
+                                        <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
+                                            <span>🎁 {isEn ? 'Buy 1 Get 1 Promo' : 'Promo Buy 1 Get 1'}</span>
+                                            <span className="font-bold">
+                                                - {bogo_discount_formatted}
+                                            </span>
+                                        </div>
+                                    )}
 
                                     <div className="flex items-center justify-between text-muted-foreground">
                                         <span>{isEn ? 'Shipping Fee' : 'Total Ongkos Kirim'}</span>
@@ -2017,6 +2052,12 @@ export default function CheckoutPage({
                                     <span>{isEn ? 'Products Subtotal' : 'Subtotal Produk'}</span>
                                     <span>Rp {subtotal.toLocaleString('id-ID')}</span>
                                 </div>
+                                {numBogoDiscount > 0 && (
+                                    <div className="flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                                        <span>🎁 {isEn ? 'Buy 1 Get 1 Promo' : 'Promo Buy 1 Get 1'}</span>
+                                        <span className="font-bold">- {bogo_discount_formatted}</span>
+                                    </div>
+                                )}
                                 <div className="flex items-center justify-between text-muted-foreground text-[11px]">
                                     <span>{isEn ? 'Shipping Fee' : 'Ongkos Kirim'}</span>
                                     <span>{deliveryType === 'pickup' ? (isEn ? 'Free (Store Pickup)' : 'Gratis (Ambil di Butik)') : (selectedCourier ? selectedCourier.priceFormatted : '-')}</span>
@@ -2134,7 +2175,7 @@ export default function CheckoutPage({
                 onApplyManualCode={(code) => {
                     handleApplyVoucher(undefined, code);
                 }}
-                subtotal={subtotal}
+                subtotal={numNetSubtotal}
             />
         </Layout>
     );

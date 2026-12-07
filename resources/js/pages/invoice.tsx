@@ -44,6 +44,10 @@ interface InvoiceProps {
         subtotal_formatted: string;
         discount_amount: number;
         discount_amount_formatted: string;
+        bogo_discount?: number;
+        bogo_discount_formatted?: string;
+        voucher_discount?: number;
+        voucher_discount_formatted?: string;
         voucher_code?: string | null;
         unique_code?: number | null;
         unique_code_formatted?: string | null;
@@ -322,10 +326,17 @@ export default function InvoicePage({ order, seller, buyer }: InvoiceProps) {
                                     <span className="font-medium text-gray-900">Rp 0</span>
                                 </div>
 
-                                {order.discount_amount > 0 && (
+                                {(order.bogo_discount ?? 0) > 0 && (
                                     <div className="flex items-center justify-between text-rose-600 font-medium">
-                                        <span>Voucher Diskon {order.voucher_code ? `(${order.voucher_code})` : ''}</span>
-                                        <span>- {order.discount_amount_formatted}</span>
+                                        <span>Promo Buy 1 Get 1</span>
+                                        <span>- {order.bogo_discount_formatted}</span>
+                                    </div>
+                                )}
+
+                                {(order.voucher_discount ?? (order.bogo_discount ? 0 : order.discount_amount)) > 0 && (
+                                    <div className="flex items-center justify-between text-rose-600 font-medium">
+                                        <span>{order.voucher_code ? `Voucher Diskon (${order.voucher_code})` : 'Diskon Promo'}</span>
+                                        <span>- {order.voucher_discount_formatted || order.discount_amount_formatted}</span>
                                     </div>
                                 )}
 

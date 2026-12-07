@@ -292,13 +292,23 @@
                             <td class="totals-label">Total Asuransi Pengiriman</td>
                             <td class="totals-val">Rp 0</td>
                         </tr>
-                        @if ($order['discount_amount'] > 0)
+                        @if (($order['bogo_discount'] ?? 0) > 0)
                             <tr>
                                 <td class="totals-label" style="color: #e11d48;">
-                                    Voucher Diskon {{ !empty($order['voucher_code']) ? '('.$order['voucher_code'].')' : '' }}
+                                    Promo Buy 1 Get 1
                                 </td>
                                 <td class="totals-val" style="color: #e11d48;">
-                                    - {{ $order['discount_amount_formatted'] }}
+                                    - {{ $order['bogo_discount_formatted'] }}
+                                </td>
+                            </tr>
+                        @endif
+                        @if (($order['voucher_discount'] ?? ($order['bogo_discount'] ?? 0 ? 0 : $order['discount_amount'])) > 0)
+                            <tr>
+                                <td class="totals-label" style="color: #e11d48;">
+                                    {{ !empty($order['voucher_code']) ? 'Voucher Diskon ('.$order['voucher_code'].')' : 'Diskon Promo' }}
+                                </td>
+                                <td class="totals-val" style="color: #e11d48;">
+                                    - {{ $order['voucher_discount_formatted'] ?? $order['discount_amount_formatted'] }}
                                 </td>
                             </tr>
                         @endif

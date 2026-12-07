@@ -180,7 +180,7 @@ class Voucher extends Model
                 }
                 if (! $hasApplicableProduct) {
                     return false;
-                }
+                }   
                 if ($this->min_order_amount > 0 && $applicableSubtotal < $this->min_order_amount) {
                     return false;
                 }

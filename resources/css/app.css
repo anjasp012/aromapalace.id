@@ -174,6 +174,37 @@
     scrollbar-width: none !important;
 }
 
+/* Custom visible thin scrollbar for desktop filter panels */
+.filter-scrollbar::-webkit-scrollbar {
+    width: 6px;
+}
+.filter-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 6px 0;
+}
+.filter-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(74, 7, 11, 0.25);
+    border-radius: 9999px;
+}
+.filter-scrollbar:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(74, 7, 11, 0.45);
+}
+.dark .filter-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(232, 208, 186, 0.25);
+}
+.dark .filter-scrollbar:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(232, 208, 186, 0.45);
+}
+@supports not selector(::-webkit-scrollbar) {
+    .filter-scrollbar {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(74, 7, 11, 0.35) transparent;
+    }
+    .dark .filter-scrollbar {
+        scrollbar-color: rgba(232, 208, 186, 0.35) transparent;
+    }
+}
+
 /* Sembunyikan indikator scroll di mobile & touch devices (fungsinya tetap normal) */
 @media (max-width: 768px), (pointer: coarse) {
     html, body, * {

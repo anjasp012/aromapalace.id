@@ -645,6 +645,10 @@ class OrderController extends Controller
             'subtotal_formatted' => 'Rp '.number_format($order->subtotal, 0, ',', '.'),
             'discount_amount' => (int) $order->discount_amount,
             'discount_amount_formatted' => 'Rp '.number_format($order->discount_amount, 0, ',', '.'),
+            'bogo_discount' => (int) ($order->bogo_discount ?? 0),
+            'bogo_discount_formatted' => 'Rp '.number_format((int) ($order->bogo_discount ?? 0), 0, ',', '.'),
+            'voucher_discount' => max(0, (int) $order->discount_amount - (int) ($order->bogo_discount ?? 0)),
+            'voucher_discount_formatted' => 'Rp '.number_format(max(0, (int) $order->discount_amount - (int) ($order->bogo_discount ?? 0)), 0, ',', '.'),
             'voucher_code' => $order->voucher_code,
             'voucher' => $order->voucher ? [
                 'code' => $order->voucher->code,

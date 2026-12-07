@@ -33,6 +33,7 @@ class CartController extends Controller
 
         $items = [];
         $subtotal = 0;
+        $bogoDiscount = 0;
         $hasUnavailableItems = false;
         $removedCount = 0;
 
@@ -75,10 +76,13 @@ class CartController extends Controller
             }
 
             $isValidForCheckout = ! $isDraft && ! $isOutOfStock && ! $stockExceeded && $variant !== null;
+            $isBogo = (bool) $productModel->is_bogo;
+            $bogoCalc = CatalogService::calculateBogoForItem($isBogo, $unitPrice, (int) $record->quantity);
 
             $itemTotal = $unitPrice * $record->quantity;
             if ($isValidForCheckout) {
                 $subtotal += $itemTotal;
+                $bogoDiscount += $bogoCalc['discount'];
             }
 
             $items[] = [
@@ -93,6 +97,12 @@ class CartController extends Controller
                 'unit_price_formatted' => 'Rp '.number_format($unitPrice, 0, ',', '.'),
                 'total_price' => $itemTotal,
                 'total_price_formatted' => 'Rp '.number_format($itemTotal, 0, ',', '.'),
+                'is_bogo' => $isBogo,
+                'bogo_free_qty' => $bogoCalc['free_qty'],
+                'bogo_discount' => $bogoCalc['discount'],
+                'bogo_discount_formatted' => 'Rp '.number_format($bogoCalc['discount'], 0, ',', '.'),
+                'effective_total' => $bogoCalc['effective_total'],
+                'effective_total_formatted' => 'Rp '.number_format($bogoCalc['effective_total'], 0, ',', '.'),
                 'created_at' => $record->created_at?->toISOString(),
                 'product' => $product,
                 'is_draft' => $isDraft,
@@ -108,7 +118,10 @@ class CartController extends Controller
             session()->flash('error', "Sebanyak {$removedCount} produk di keranjang belanja Anda telah dihapus atau sudah tidak tersedia lagi.");
         }
 
+        $netSubtotal = max(0, $subtotal - $bogoDiscount);
         $formattedSubtotal = 'Rp '.number_format($subtotal, 0, ',', '.');
+        $formattedBogoDiscount = 'Rp '.number_format($bogoDiscount, 0, ',', '.');
+        $formattedNetSubtotal = 'Rp '.number_format($netSubtotal, 0, ',', '.');
 
         $usedVoucherIds = [];
         $usedVoucherCodes = [];
@@ -177,7 +190,7 @@ class CartController extends Controller
             ? Product::whereIn('id', $allProductIds)->pluck('name', 'id')->all()
             : [];
 
-        $availableVouchers = $vouchers->map(function (Voucher $v) use ($userRedeemedCodes, $subtotal, $items, $productNames) {
+        $availableVouchers = $vouchers->map(function (Voucher $v) use ($userRedeemedCodes, $netSubtotal, $items, $productNames) {
             $isReward = $v->voucher_type === 'reward' || in_array(strtoupper(trim($v->code)), $userRedeemedCodes, true) || str_starts_with($v->code, 'REW-');
             $applicableIds = ! empty($v->applicable_product_ids) ? array_map('intval', (array) $v->applicable_product_ids) : [];
 
@@ -189,11 +202,11 @@ class CartController extends Controller
             }
 
             $hasApplicableItems = true;
-            $applicableSubtotal = $subtotal;
+            $applicableSubtotal = $netSubtotal;
             if ($v->applicable_type === 'specific' && ! empty($applicableIds)) {
                 $matchingItems = array_filter($items, fn ($it) => in_array((int) $it['product_id'], $applicableIds, true));
                 $hasApplicableItems = ! empty($matchingItems);
-                $applicableSubtotal = array_sum(array_column($matchingItems, 'total_price'));
+                $applicableSubtotal = array_sum(array_map(fn ($it) => (int) ($it['effective_total'] ?? $it['total_price']), $matchingItems));
             }
 
             $meetsMinOrder = $applicableSubtotal >= $v->min_order_amount;
@@ -253,8 +266,12 @@ class CartController extends Controller
             'items' => $items,
             'subtotal' => $subtotal,
             'subtotal_formatted' => $formattedSubtotal,
-            'total' => $subtotal,
-            'total_formatted' => $formattedSubtotal,
+            'bogo_discount' => $bogoDiscount,
+            'bogo_discount_formatted' => $formattedBogoDiscount,
+            'net_subtotal' => $netSubtotal,
+            'net_subtotal_formatted' => $formattedNetSubtotal,
+            'total' => $netSubtotal,
+            'total_formatted' => $formattedNetSubtotal,
             'initial_voucher' => $appliedVoucher,
             'available_vouchers' => $availableVouchers,
             'has_unavailable_items' => $hasUnavailableItems,

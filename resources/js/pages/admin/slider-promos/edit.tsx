@@ -421,13 +421,34 @@ export default function AdminSliderPromoEdit({ sliderPromo }: AdminSliderPromoEd
                             <label className="text-xs font-medium text-foreground">URL atau Path Tujuan</label>
                             <Input
                                 type="text"
-                                placeholder="/products atau /products?discount=1"
+                                placeholder="/products?tag=special-offers"
                                 value={data.link}
                                 onChange={(e) => setData('link', e.target.value)}
                                 className="text-xs font-mono"
                             />
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                <span className="text-[11px] text-muted-foreground mr-1">Pintasan Cepat:</span>
+                                {[
+                                    { label: 'Semua Promo (Diskon + Buy 1 Get 1)', url: '/products?tag=special-offers' },
+                                    { label: 'Produk Diskon Saja', url: '/products?discount=1' },
+                                    { label: 'Buy 1 Get 1 Saja', url: '/products?bogo=1' },
+                                    { label: 'Semua Koleksi', url: '/products' },
+                                ].map((preset) => (
+                                    <button
+                                        key={preset.url}
+                                        type="button"
+                                        onClick={() => setData('link', preset.url)}
+                                        className={`px-2 py-1 rounded-md text-[10.5px] border transition cursor-pointer ${data.link === preset.url
+                                            ? 'bg-primary text-primary-foreground border-primary font-semibold'
+                                            : 'bg-muted/50 text-muted-foreground hover:text-foreground border-border'
+                                            }`}
+                                    >
+                                        {preset.label}
+                                    </button>
+                                ))}
+                            </div>
                             <p className="text-[11px] text-muted-foreground">
-                                Gunakan path relatif seperti <code>/products</code>, <code>/products?discount=1</code>, atau URL lengkap.
+                                Gunakan <code>/products?tag=special-offers</code> untuk menampilkan gabungan produk diskon (10%/30%) dan produk Buy 1 Get 1.
                             </p>
                             {errors.link && (
                                 <p className="text-xs text-destructive font-medium">{errors.link}</p>

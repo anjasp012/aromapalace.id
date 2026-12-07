@@ -21,7 +21,7 @@ class ProductController extends Controller
         $filters = $request->only([
             'search', 'q', 'category', 'brand', 'gender', 'concentration', 'scent', 'scent_profile',
             'price', 'price_tier', 'min_price', 'min',
-            'max_price', 'max', 'rating', 'min_rating', 'discount', 'promo', 'sort', 'sortBy',
+            'max_price', 'max', 'rating', 'min_rating', 'discount', 'bogo', 'is_bogo', 'promo', 'sort', 'sortBy',
             'tag', 'collection', 'new_arrivals', 'best_sellers', 'special_offers', 'is_new_arrivals', 'is_best_sellers', 'is_special_offers',
         ]);
 
@@ -202,10 +202,15 @@ class ProductController extends Controller
             $minRating = 0;
         }
 
-        // 9. Promo / Discount Filter
+        // 9. Promo / Discount / Buy 1 Get 1 Filters
         $onlyDiscount = $request->boolean('discount') || $request->input('discount') === '1' || $request->input('promo') === '1';
         if ($onlyDiscount) {
             $query->whereHas('variants', fn ($v) => $v->whereNotNull('original_price')->whereColumn('original_price', '>', 'price'));
+        }
+
+        $onlyBogo = $request->boolean('bogo') || $request->input('bogo') === '1' || $request->boolean('is_bogo');
+        if ($onlyBogo) {
+            $query->where('is_bogo', true);
         }
 
         // 10. Tag / Collection Filter (new arrivals, best sellers, special offers)
@@ -217,6 +222,7 @@ class ProductController extends Controller
         } elseif ($tag === 'special-offers' || $tag === 'special_offers' || $request->boolean('special_offers') || $request->boolean('is_special_offers')) {
             $query->where(function ($q) {
                 $q->where('is_special_offers', true)
+                    ->orWhere('is_bogo', true)
                     ->orWhereHas('variants', fn ($v) => $v->whereNotNull('original_price')->whereColumn('original_price', '>', 'price'));
             });
         }
@@ -318,6 +324,7 @@ class ProductController extends Controller
                 'customMax' => (string) ($maxPrice ?? ''),
                 'minRating' => $minRating,
                 'onlyDiscount' => $onlyDiscount,
+                'onlyBogo' => $onlyBogo,
                 'sortBy' => $sortBy,
                 'tag' => $tag ?: null,
             ],

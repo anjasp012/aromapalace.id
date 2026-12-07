@@ -80,6 +80,7 @@ interface ProductItem {
     is_new_arrivals?: boolean;
     is_best_sellers?: boolean;
     is_special_offers?: boolean;
+    is_bogo?: boolean;
     is_draft?: boolean;
     created_at?: string;
     is_deleted?: boolean;
@@ -562,7 +563,7 @@ export default function AdminProductsIndex({
                                         </td>
 
                                         <td className="p-4 align-middle whitespace-nowrap">
-                                            {(product.is_new_arrivals || product.is_best_sellers || product.is_special_offers) ? (
+                                            {(product.is_new_arrivals || product.is_best_sellers || product.is_special_offers || product.is_bogo) ? (
                                                 <div className="flex flex-wrap gap-1 max-w-[150px]">
                                                     {product.is_new_arrivals && (
                                                         <Badge className="text-[9px] bg-[#176b62] hover:bg-[#176b62] text-white border-0 py-0 h-4 font-medium">
@@ -577,6 +578,11 @@ export default function AdminProductsIndex({
                                                     {product.is_special_offers && (
                                                         <Badge className="text-[9px] bg-[#8c263e] hover:bg-[#8c263e] text-white border-0 py-0 h-4 font-medium">
                                                             Special Offer
+                                                        </Badge>
+                                                    )}
+                                                    {product.is_bogo && (
+                                                        <Badge className="text-[9px] bg-[#4A070B] hover:bg-[#4A070B] text-[#F5DFA6] border-0 py-0 h-4 font-bold">
+                                                            Buy 1 Get 1
                                                         </Badge>
                                                     )}
                                                 </div>

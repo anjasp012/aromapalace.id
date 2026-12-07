@@ -23,6 +23,10 @@ use Illuminate\Support\Carbon;
  * @property int|null $brand_id
  * @property string|null $description
  * @property string|null $description_en
+ * @property bool $is_new_arrivals
+ * @property bool $is_best_sellers
+ * @property bool $is_special_offers
+ * @property bool $is_bogo
  * @property bool $is_draft
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -48,6 +52,7 @@ use Illuminate\Support\Carbon;
     'is_new_arrivals',
     'is_best_sellers',
     'is_special_offers',
+    'is_bogo',
     'is_draft',
 ])]
 class Product extends Model
@@ -65,6 +70,7 @@ class Product extends Model
             'is_new_arrivals' => 'boolean',
             'is_best_sellers' => 'boolean',
             'is_special_offers' => 'boolean',
+            'is_bogo' => 'boolean',
             'is_draft' => 'boolean',
         ];
     }

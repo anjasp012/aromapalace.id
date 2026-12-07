@@ -46,6 +46,12 @@ interface CartItemData {
     unit_price_formatted: string;
     total_price: number;
     total_price_formatted: string;
+    is_bogo?: boolean;
+    bogo_free_qty?: number;
+    bogo_discount?: number;
+    bogo_discount_formatted?: string;
+    effective_total?: number;
+    effective_total_formatted?: string;
     product: FragranceProduct;
     is_draft?: boolean;
     is_out_of_stock?: boolean;
@@ -59,6 +65,9 @@ interface CartPageProps {
     items: CartItemData[];
     subtotal: number;
     subtotal_formatted: string;
+    bogo_discount?: number;
+    bogo_discount_formatted?: string;
+    net_subtotal?: number;
     shipping_fee?: number;
     shipping_fee_formatted?: string;
     total: number;
@@ -72,6 +81,9 @@ export default function CartPage({
     items = [],
     subtotal = 0,
     subtotal_formatted = 'Rp 0',
+    bogo_discount = 0,
+    bogo_discount_formatted = 'Rp 0',
+    net_subtotal,
     total = 0,
     total_formatted = 'Rp 0',
     initial_voucher = '',
@@ -121,11 +133,12 @@ export default function CartPage({
         if (codeToApply && available_vouchers && available_vouchers.length > 0) {
             const found = available_vouchers.find((v) => v.code.toUpperCase() === codeToApply);
             if (found) {
-                let applicableSubtotal = subtotal;
+                const effectiveSubtotal = net_subtotal ?? Math.max(0, subtotal - bogo_discount);
+                let applicableSubtotal = effectiveSubtotal;
                 if (found.applicable_type === 'specific' && found.applicable_product_ids && found.applicable_product_ids.length > 0) {
                     const matchingItems = (items || []).filter((it) => found.applicable_product_ids?.includes(it.product_id));
                     if (matchingItems.length === 0) return;
-                    applicableSubtotal = matchingItems.reduce((acc, it) => acc + it.total_price, 0);
+                    applicableSubtotal = matchingItems.reduce((acc, it) => acc + (it.effective_total ?? it.total_price), 0);
                 }
 
                 if (applicableSubtotal >= found.min_order_amount) {
@@ -215,7 +228,8 @@ export default function CartPage({
             return;
         }
 
-        let applicableSubtotal = subtotal;
+        const effectiveSubtotal = net_subtotal ?? Math.max(0, subtotal - bogo_discount);
+        let applicableSubtotal = effectiveSubtotal;
         if (found.applicable_type === 'specific' && found.applicable_product_ids && found.applicable_product_ids.length > 0) {
             const matchingItems = (items || []).filter((it) => found.applicable_product_ids?.includes(it.product_id));
             if (matchingItems.length === 0) {
@@ -227,7 +241,7 @@ export default function CartPage({
                 setVoucherError(errMsg);
                 return;
             }
-            applicableSubtotal = matchingItems.reduce((acc, it) => acc + it.total_price, 0);
+            applicableSubtotal = matchingItems.reduce((acc, it) => acc + (it.effective_total ?? it.total_price), 0);
         }
 
         if (applicableSubtotal < found.min_order_amount) {
@@ -468,6 +482,11 @@ export default function CartPage({
                                                         >
                                                             {formatProductName(product.name)}
                                                         </Link>
+                                                        {item.is_bogo && (
+                                                            <Badge className="text-[10px] bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] border border-[#C5A059]/60 font-bold">
+                                                                🎁 {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
+                                                            </Badge>
+                                                        )}
                                                         {item.is_draft && (
                                                             <Badge variant="destructive" className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 font-medium">
                                                                 Draft
@@ -517,6 +536,39 @@ export default function CartPage({
                                                             <strong className="text-[#4A070B] dark:text-[#E8D0BA] font-semibold">{item.unit_price_formatted}</strong>
                                                         </span>
                                                     </div>
+
+                                                    {item.is_bogo && !isInvalid && (
+                                                        <div className="pt-0.5">
+                                                            {(item.bogo_free_qty ?? 0) > 0 ? (
+                                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
+                                                                    <span>✓</span>
+                                                                    <span>
+                                                                        {isEn
+                                                                            ? `Free ${item.bogo_free_qty} bottle(s) applied (-${item.bogo_discount_formatted})`
+                                                                            : `Gratis ${item.bogo_free_qty} botol aktif (-${item.bogo_discount_formatted})`}
+                                                                    </span>
+                                                                </span>
+                                                            ) : (
+                                                                <div className="inline-flex items-center gap-2 flex-wrap text-[11px] text-[#4A070B] dark:text-[#E8D0BA] bg-[#4A070B]/5 dark:bg-[#E8D0BA]/10 border border-[#C5A059]/40 px-2 py-0.5 rounded-md">
+                                                                    <span>
+                                                                        {isEn
+                                                                            ? 'Add 1 more pc to get 1 free!'
+                                                                            : 'Tambah 1 pcs lagi untuk dapat gratis 1!'}
+                                                                    </span>
+                                                                    {maxAllowedQty >= 2 && (
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={isItemUpdating}
+                                                                            onClick={() => handleUpdateQuantity(item, 2)}
+                                                                            className="font-bold underline hover:opacity-80 cursor-pointer"
+                                                                        >
+                                                                            {isEn ? '+1 Free' : '+1 Gratis'}
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
 
@@ -616,6 +668,13 @@ export default function CartPage({
                                         <span>{isEn ? 'Product Subtotal' : 'Subtotal Produk'}</span>
                                         <span className="font-bold text-foreground">{subtotal_formatted}</span>
                                     </div>
+
+                                    {bogo_discount > 0 && (
+                                        <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
+                                            <span>🎁 {isEn ? 'Buy 1 Get 1 Promo' : 'Promo Buy 1 Get 1'}</span>
+                                            <span className="font-bold">- {bogo_discount_formatted}</span>
+                                        </div>
+                                    )}
 
                                     {/* Diskon Voucher (taruh bareng Subtotal) */}
                                     {voucherApplied && voucherDiscount > 0 && (
@@ -893,7 +952,7 @@ export default function CartPage({
                 onApplyManualCode={(code) => {
                     handleApplyVoucher(undefined, code);
                 }}
-                subtotal={subtotal}
+                subtotal={net_subtotal ?? Math.max(0, subtotal - bogo_discount)}
             />
         </Layout>
     );

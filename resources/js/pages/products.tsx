@@ -47,6 +47,7 @@ export interface Fragrance {
     is_new_arrivals?: boolean;
     is_best_sellers?: boolean;
     is_special_offers?: boolean;
+    is_bogo?: boolean;
     raw_price: number;
     rating: number;
     reviews_count: number;
@@ -104,6 +105,7 @@ interface ProductsProps {
         customMax?: string;
         minRating?: number;
         onlyDiscount?: boolean;
+        onlyBogo?: boolean;
         sortBy?: 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc' | string;
         tag?: string;
     };
@@ -129,6 +131,7 @@ interface ParsedFilters {
     customMax: string;
     minRating: number;
     onlyDiscount: boolean;
+    onlyBogo: boolean;
     sortBy: 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc' | string;
 }
 
@@ -230,8 +233,9 @@ function parseFiltersFromUrl(
         if (!isNaN(parsed) && parsed > 0) minRating = parsed;
     }
 
-    // 9. Discount / Promo Filter
+    // 9. Discount / Buy 1 Get 1 / Promo Filters
     const onlyDiscount = searchParams.get('discount') === '1' || searchParams.get('discount') === 'true' || searchParams.get('promo') === '1';
+    const onlyBogo = searchParams.get('bogo') === '1' || searchParams.get('bogo') === 'true' || searchParams.get('is_bogo') === '1';
 
     // 10. Sort By (Harga Terendah, Harga Tertinggi, Nama A - Z, Nama Z - A)
     let sortBy: string = 'price-asc';
@@ -252,6 +256,7 @@ function parseFiltersFromUrl(
         customMax,
         minRating,
         onlyDiscount,
+        onlyBogo,
         sortBy,
     };
 }
@@ -268,6 +273,7 @@ function buildQueryString(filters: {
     customMax: string;
     minRating: number;
     onlyDiscount: boolean;
+    onlyBogo: boolean;
     sortBy: string;
 }): string {
     const params = new URLSearchParams();
@@ -304,6 +310,9 @@ function buildQueryString(filters: {
     }
     if (filters.onlyDiscount) {
         params.set('discount', '1');
+    }
+    if (filters.onlyBogo) {
+        params.set('bogo', '1');
     }
     if (filters.sortBy && filters.sortBy !== 'featured') {
         params.set('sort', filters.sortBy);
@@ -403,6 +412,7 @@ export default function Products({
                 customMax: serverFilters.customMax || '',
                 minRating: serverFilters.minRating || 0,
                 onlyDiscount: serverFilters.onlyDiscount ?? false,
+                onlyBogo: serverFilters.onlyBogo ?? false,
                 sortBy: serverFilters.sortBy && serverFilters.sortBy !== 'featured' ? serverFilters.sortBy : 'price-asc',
             };
         }
@@ -435,6 +445,7 @@ export default function Products({
     const [customMax, setCustomMax] = useState(initialFilters.customMax);
     const [minRating, setMinRating] = useState<number>(initialFilters.minRating);
     const [onlyDiscount, setOnlyDiscount] = useState<boolean>(initialFilters.onlyDiscount);
+    const [onlyBogo, setOnlyBogo] = useState<boolean>(initialFilters.onlyBogo);
     const [sortBy, setSortBy] = useState<string>(initialFilters.sortBy || 'price-asc');
     const [isServerFiltering, setIsServerFiltering] = useState(false);
 
@@ -445,7 +456,7 @@ export default function Products({
         const preferred = ['Aroma Royale', 'Maison Floral', 'Capri Fragranze', 'Artisanal Niche'];
         const matched = preferred.filter((p) => nonAllBrands.some((b) => b === p || normalizeSlug(b) === normalizeSlug(p)));
         const remaining = nonAllBrands.filter((b) => !matched.some((p) => p === b || normalizeSlug(p) === normalizeSlug(b)));
-        return [...matched, ...remaining].slice(0, 4);
+        return [...matched, ...remaining].slice(0, 3);
     }, [nonAllBrands]);
 
     const otherBrands = useMemo(() => {
@@ -455,6 +466,60 @@ export default function Products({
     const isOtherBrandSelected = Boolean(
         activeBrand !== 'All' && otherBrands.some((b) => b === activeBrand || normalizeSlug(b) === normalizeSlug(activeBrand))
     );
+
+    // Derived Genders Partitioning (Max 2 rows: Primary Pills + Dropdown for Other Genders)
+    const primaryGenders = useMemo(() => {
+        return availableGenders.slice(0, 3);
+    }, [availableGenders]);
+
+    const otherGenders = useMemo(() => {
+        return availableGenders.slice(3);
+    }, [availableGenders]);
+
+    const isOtherGenderSelected = Boolean(
+        activeGender !== 'All' && otherGenders.some((g) => g.slug === activeGender || g.name === activeGender || normalizeSlug(g.slug) === normalizeSlug(activeGender))
+    );
+
+    const selectedOtherGenderLabel = useMemo(() => {
+        const found = otherGenders.find((g) => g.slug === activeGender || g.name === activeGender || normalizeSlug(g.slug) === normalizeSlug(activeGender));
+        return found ? getCategoryItemLabel(found) : '';
+    }, [otherGenders, activeGender, isEn]);
+
+    // Derived Concentrations Partitioning (Max 2 rows: Primary Pills + Dropdown for Other Concentrations)
+    const primaryConcentrations = useMemo(() => {
+        return availableConcentrations.slice(0, 2);
+    }, [availableConcentrations]);
+
+    const otherConcentrations = useMemo(() => {
+        return availableConcentrations.slice(2);
+    }, [availableConcentrations]);
+
+    const isOtherConcentrationSelected = Boolean(
+        activeConcentration !== 'All' && otherConcentrations.some((c) => c.slug === activeConcentration || c.name === activeConcentration || normalizeSlug(c.slug) === normalizeSlug(activeConcentration))
+    );
+
+    const selectedOtherConcentrationLabel = useMemo(() => {
+        const found = otherConcentrations.find((c) => c.slug === activeConcentration || c.name === activeConcentration || normalizeSlug(c.slug) === normalizeSlug(activeConcentration));
+        return found ? getCategoryItemLabel(found) : '';
+    }, [otherConcentrations, activeConcentration, isEn]);
+
+    // Derived Scents Partitioning (Max 2 rows: Primary Pills + Dropdown for Other Scents)
+    const primaryScents = useMemo(() => {
+        return availableScents.slice(0, 3);
+    }, [availableScents]);
+
+    const otherScents = useMemo(() => {
+        return availableScents.slice(3);
+    }, [availableScents]);
+
+    const isOtherScentSelected = Boolean(
+        activeScent !== 'All' && otherScents.some((s) => s.slug === activeScent || s.name === activeScent || normalizeSlug(s.slug) === normalizeSlug(activeScent))
+    );
+
+    const selectedOtherScentLabel = useMemo(() => {
+        const found = otherScents.find((s) => s.slug === activeScent || s.name === activeScent || normalizeSlug(s.slug) === normalizeSlug(activeScent));
+        return found ? getCategoryItemLabel(found) : '';
+    }, [otherScents, activeScent, isEn]);
 
     // 2. Mobile Drawer & Desktop Filter Sidebar Visibility State
     const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
@@ -550,11 +615,19 @@ export default function Products({
             };
         }
 
-        if (activeTag === 'special-offers' || activeTag === 'special_offers' || onlyDiscount) {
+        if (activeTag === 'special-offers' || activeTag === 'special_offers' || onlyDiscount || onlyBogo) {
             return {
-                headTitle: isEn ? 'Special Offers' : 'Penawaran Spesial',
+                headTitle: onlyBogo && !onlyDiscount && !activeTag
+                    ? (isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1')
+                    : (isEn ? 'Special Offers' : 'Penawaran Spesial'),
                 titleClassName: 'font-black text-2xl sm:text-4xl lg:text-5xl tracking-normal sm:tracking-[0.06em]',
-                title: isEn ? (
+                title: onlyBogo && !onlyDiscount && !activeTag ? (
+                    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 sm:gap-x-3.5 leading-tight sm:leading-normal">
+                        <span className="inline-block">
+                            {isEn ? 'BUY 1 GET 1' : 'BELI 1 GRATIS 1'}
+                        </span>
+                    </div>
+                ) : isEn ? (
                     <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 sm:gap-x-3.5 leading-tight sm:leading-normal">
                         <span className="inline-block">
                             <span className="text-[1.2em] sm:text-[1.24em]">S</span>PECIAL
@@ -648,7 +721,7 @@ export default function Products({
                 </>
             ),
         };
-    }, [activeTag, activeBrand, onlyDiscount, isEn]);
+    }, [activeTag, activeBrand, onlyDiscount, onlyBogo, isEn]);
 
     // Refs to control initial mount and track applied params to avoid redundant fetches
     const isFirstMountRef = useRef(true);
@@ -670,6 +743,7 @@ export default function Products({
                 customMax: serverFilters.customMax || '',
                 minRating: serverFilters.minRating || 0,
                 onlyDiscount: serverFilters.onlyDiscount ?? false,
+                onlyBogo: serverFilters.onlyBogo ?? false,
                 sortBy: serverFilters.sortBy && serverFilters.sortBy !== 'featured' ? serverFilters.sortBy : 'price-asc',
             }
             : parseFiltersFromUrl(
@@ -697,6 +771,7 @@ export default function Products({
         setCustomMax(nextFilters.customMax);
         setMinRating(nextFilters.minRating);
         setOnlyDiscount(nextFilters.onlyDiscount);
+        setOnlyBogo(nextFilters.onlyBogo);
         setSortBy(nextFilters.sortBy);
 
         // Check incoming tag from serverFilters or URL navigation
@@ -729,6 +804,7 @@ export default function Products({
         if (nextFilters.customMax.trim()) currentParams.max_price = nextFilters.customMax.trim();
         if (nextFilters.minRating > 0) currentParams.rating = nextFilters.minRating.toString();
         if (nextFilters.onlyDiscount) currentParams.discount = '1';
+        if (nextFilters.onlyBogo) currentParams.bogo = '1';
         if (nextFilters.sortBy) currentParams.sort = nextFilters.sortBy;
         if (resolvedTag) currentParams.tag = resolvedTag;
 
@@ -748,6 +824,7 @@ export default function Products({
         if (customMax.trim()) params.max_price = customMax.trim();
         if (minRating > 0) params.rating = minRating.toString();
         if (onlyDiscount) params.discount = '1';
+        if (onlyBogo) params.bogo = '1';
         if (sortBy) params.sort = sortBy;
         if (activeTag) params.tag = activeTag;
 
@@ -803,6 +880,7 @@ export default function Products({
         customMax,
         minRating,
         onlyDiscount,
+        onlyBogo,
         sortBy,
         activeTag,
     ]);
@@ -914,6 +992,7 @@ export default function Products({
         if (priceTier !== 'all' || customMin || customMax) count++;
         if (minRating > 0) count++;
         if (onlyDiscount) count++;
+        if (onlyBogo) count++;
         return count;
     }, [
         searchQuery,
@@ -926,6 +1005,7 @@ export default function Products({
         customMax,
         minRating,
         onlyDiscount,
+        onlyBogo,
     ]);
 
     // Reset all filters and clear URL query string via server-side reload while preserving activeTag
@@ -941,6 +1021,7 @@ export default function Products({
         setCustomMax('');
         setMinRating(0);
         setOnlyDiscount(false);
+        setOnlyBogo(false);
         setSortBy('price-asc');
 
         const resetParams: Record<string, string> = {};
@@ -1124,7 +1205,7 @@ export default function Products({
                     >
                         {isEn ? 'All Genders' : 'Semua Gender'}
                     </button>
-                    {availableGenders.map((g) => {
+                    {primaryGenders.map((g) => {
                         const isSelected = activeGender === g.slug || activeGender === g.name || normalizeSlug(activeGender) === normalizeSlug(g.slug);
                         return (
                             <button
@@ -1140,6 +1221,50 @@ export default function Products({
                             </button>
                         );
                     })}
+
+                    {/* Other Genders Dropdown */}
+                    {otherGenders.length > 0 && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                type="button"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] transition cursor-pointer border text-center shadow-none outline-none ${isOtherGenderSelected
+                                    ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
+                                    : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'
+                                    }`}
+                            >
+                                <span className="truncate max-w-[120px]">
+                                    {isOtherGenderSelected ? selectedOtherGenderLabel : (isEn ? 'Other Genders' : 'Gender Lainnya')}
+                                </span>
+                                <ChevronDown className="w-3 h-3 shrink-0 opacity-70" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-48 max-h-56 overflow-y-auto p-1 text-xs z-[70] shadow-md border-border/80 bg-background">
+                                {isOtherGenderSelected && (
+                                    <DropdownMenuItem
+                                        onClick={() => setActiveGender('All')}
+                                        className="flex items-center justify-between px-2.5 py-1.5 cursor-pointer rounded-md text-[11px] text-muted-foreground hover:bg-muted/80 border-b border-border/50 mb-1"
+                                    >
+                                        <span>{isEn ? 'All Genders' : 'Semua Gender'}</span>
+                                    </DropdownMenuItem>
+                                )}
+                                {otherGenders.map((g) => {
+                                    const isSelected = activeGender === g.slug || activeGender === g.name || normalizeSlug(activeGender) === normalizeSlug(g.slug);
+                                    return (
+                                        <DropdownMenuItem
+                                            key={g.slug || g.name}
+                                            onClick={() => setActiveGender(isSelected ? 'All' : g.slug)}
+                                            className={`flex items-center justify-between px-2.5 py-1.5 cursor-pointer rounded-md text-[11px] ${isSelected
+                                                ? 'bg-[#4A070B]/10 text-[#4A070B] font-bold'
+                                                : 'text-foreground hover:bg-muted/80'
+                                                }`}
+                                        >
+                                            <span className="truncate">{getCategoryItemLabel(g)}</span>
+                                            {isSelected && <Check className="w-3.5 h-3.5 text-[#4A070B] shrink-0 ml-1.5" />}
+                                        </DropdownMenuItem>
+                                    );
+                                })}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
                 </div>
             </div>
 
@@ -1159,7 +1284,7 @@ export default function Products({
                     >
                         {isEn ? 'All Concentrations' : 'Semua Konsentrasi'}
                     </button>
-                    {availableConcentrations.map((c) => {
+                    {primaryConcentrations.map((c) => {
                         const isSelected = activeConcentration === c.slug || activeConcentration === c.name || normalizeSlug(activeConcentration) === normalizeSlug(c.slug);
                         return (
                             <button
@@ -1175,6 +1300,50 @@ export default function Products({
                             </button>
                         );
                     })}
+
+                    {/* Other Concentrations Dropdown */}
+                    {otherConcentrations.length > 0 && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                type="button"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] transition cursor-pointer border text-center shadow-none outline-none ${isOtherConcentrationSelected
+                                    ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
+                                    : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'
+                                    }`}
+                            >
+                                <span className="truncate max-w-[130px]">
+                                    {isOtherConcentrationSelected ? selectedOtherConcentrationLabel : (isEn ? 'Other Concentrations' : 'Konsentrasi Lainnya')}
+                                </span>
+                                <ChevronDown className="w-3 h-3 shrink-0 opacity-70" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-52 max-h-56 overflow-y-auto p-1 text-xs z-[70] shadow-md border-border/80 bg-background">
+                                {isOtherConcentrationSelected && (
+                                    <DropdownMenuItem
+                                        onClick={() => setActiveConcentration('All')}
+                                        className="flex items-center justify-between px-2.5 py-1.5 cursor-pointer rounded-md text-[11px] text-muted-foreground hover:bg-muted/80 border-b border-border/50 mb-1"
+                                    >
+                                        <span>{isEn ? 'All Concentrations' : 'Semua Konsentrasi'}</span>
+                                    </DropdownMenuItem>
+                                )}
+                                {otherConcentrations.map((c) => {
+                                    const isSelected = activeConcentration === c.slug || activeConcentration === c.name || normalizeSlug(activeConcentration) === normalizeSlug(c.slug);
+                                    return (
+                                        <DropdownMenuItem
+                                            key={c.slug || c.name}
+                                            onClick={() => setActiveConcentration(isSelected ? 'All' : c.slug)}
+                                            className={`flex items-center justify-between px-2.5 py-1.5 cursor-pointer rounded-md text-[11px] ${isSelected
+                                                ? 'bg-[#4A070B]/10 text-[#4A070B] font-bold'
+                                                : 'text-foreground hover:bg-muted/80'
+                                                }`}
+                                        >
+                                            <span className="truncate">{getCategoryItemLabel(c)}</span>
+                                            {isSelected && <Check className="w-3.5 h-3.5 text-[#4A070B] shrink-0 ml-1.5" />}
+                                        </DropdownMenuItem>
+                                    );
+                                })}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
                 </div>
             </div>
 
@@ -1194,7 +1363,7 @@ export default function Products({
                     >
                         {isEn ? 'All Scents' : 'Semua Profil'}
                     </button>
-                    {availableScents.map((s) => {
+                    {primaryScents.map((s) => {
                         const isSelected = activeScent === s.slug || activeScent === s.name || normalizeSlug(activeScent) === normalizeSlug(s.slug);
                         return (
                             <button
@@ -1210,6 +1379,50 @@ export default function Products({
                             </button>
                         );
                     })}
+
+                    {/* Other Scents Dropdown */}
+                    {otherScents.length > 0 && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                type="button"
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] transition cursor-pointer border text-center shadow-none outline-none ${isOtherScentSelected
+                                    ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
+                                    : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'
+                                    }`}
+                            >
+                                <span className="truncate max-w-[120px]">
+                                    {isOtherScentSelected ? selectedOtherScentLabel : (isEn ? 'Other Scents' : 'Aroma Lainnya')}
+                                </span>
+                                <ChevronDown className="w-3 h-3 shrink-0 opacity-70" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-48 max-h-56 overflow-y-auto p-1 text-xs z-[70] shadow-md border-border/80 bg-background">
+                                {isOtherScentSelected && (
+                                    <DropdownMenuItem
+                                        onClick={() => setActiveScent('All')}
+                                        className="flex items-center justify-between px-2.5 py-1.5 cursor-pointer rounded-md text-[11px] text-muted-foreground hover:bg-muted/80 border-b border-border/50 mb-1"
+                                    >
+                                        <span>{isEn ? 'All Scents' : 'Semua Profil'}</span>
+                                    </DropdownMenuItem>
+                                )}
+                                {otherScents.map((s) => {
+                                    const isSelected = activeScent === s.slug || activeScent === s.name || normalizeSlug(activeScent) === normalizeSlug(s.slug);
+                                    return (
+                                        <DropdownMenuItem
+                                            key={s.slug || s.name}
+                                            onClick={() => setActiveScent(isSelected ? 'All' : s.slug)}
+                                            className={`flex items-center justify-between px-2.5 py-1.5 cursor-pointer rounded-md text-[11px] ${isSelected
+                                                ? 'bg-[#4A070B]/10 text-[#4A070B] font-bold'
+                                                : 'text-foreground hover:bg-muted/80'
+                                                }`}
+                                        >
+                                            <span className="truncate">{getCategoryItemLabel(s)}</span>
+                                            {isSelected && <Check className="w-3.5 h-3.5 text-[#4A070B] shrink-0 ml-1.5" />}
+                                        </DropdownMenuItem>
+                                    );
+                                })}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
                 </div>
             </div>
 
@@ -1324,11 +1537,14 @@ export default function Products({
                 <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block pt-2">
                     {isEn ? 'PROMOS / DISCOUNT' : 'PROMO & DISKON'}
                 </label>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                     <button
                         type="button"
-                        onClick={() => setOnlyDiscount(false)}
-                        className={`py-1.5 rounded-md text-[10.5px] border transition cursor-pointer text-center shadow-none ${!onlyDiscount
+                        onClick={() => {
+                            setOnlyDiscount(false);
+                            setOnlyBogo(false);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-md text-[10.5px] border transition cursor-pointer text-center shadow-none ${!onlyDiscount && !onlyBogo
                             ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
                             : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'
                             }`}
@@ -1337,14 +1553,25 @@ export default function Products({
                     </button>
                     <button
                         type="button"
-                        onClick={() => setOnlyDiscount(true)}
-                        className={`py-1.5 rounded-md text-[10.5px] border transition cursor-pointer text-center shadow-none flex items-center justify-center gap-1 ${onlyDiscount
+                        onClick={() => setOnlyDiscount((prev) => !prev)}
+                        className={`px-2.5 py-1.5 rounded-md text-[10.5px] border transition cursor-pointer text-center shadow-none flex items-center justify-center gap-1 ${onlyDiscount
                             ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
                             : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'
                             }`}
                     >
                         <span>🏷️</span>
                         <span>{isEn ? 'Discount Promo' : 'Promo Diskon'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setOnlyBogo((prev) => !prev)}
+                        className={`px-2.5 py-1.5 rounded-md text-[10.5px] border transition cursor-pointer text-center shadow-none flex items-center justify-center gap-1 ${onlyBogo
+                            ? 'bg-[#4A070B]/10 text-[#4A070B] border-[#4A070B] font-bold ring-1 ring-[#4A070B]/25'
+                            : 'bg-background/80 text-muted-foreground border-border/80 hover:text-foreground hover:border-[#4A070B]/30'
+                            }`}
+                    >
+                        <span>🎁</span>
+                        <span>{isEn ? 'Buy 1 Get 1' : 'Buy 1 Get 1'}</span>
                     </button>
                 </div>
             </div>
@@ -1399,8 +1626,8 @@ export default function Products({
                     {/* LEFT SIDEBAR: DESKTOP STICKY FILTER PANEL */}
                     {/* ======================================================== */}
                     {showDesktopFilter && (
-                        <aside className="hidden lg:block w-72 shrink-0 sticky top-28 transition-all duration-300">
-                            <div className="rounded-lg border border-border/80 bg-card/60 backdrop-blur-xs p-5 shadow-none">
+                        <aside className="hidden lg:block w-72 shrink-0 sticky top-36 transition-all duration-300">
+                            <div className="rounded-lg border border-border/80 bg-card/60 backdrop-blur-xs p-5 pr-3.5 shadow-none max-h-[min(calc(100vh-9.75rem),700px)] overflow-y-auto overscroll-contain filter-scrollbar">
                                 {renderFilterContent()}
                             </div>
                         </aside>
@@ -1640,6 +1867,17 @@ export default function Products({
                                         onClick={() => setOnlyDiscount(false)}
                                     >
                                         <span>🏷️ {isEn ? 'Discount Promo' : 'Promo Diskon'}</span>
+                                        <span className="text-xs">&times;</span>
+                                    </Badge>
+                                )}
+
+                                {onlyBogo && (
+                                    <Badge
+                                        variant="secondary"
+                                        className="gap-1 text-[11px] rounded-md px-2 py-0.5 border border-border cursor-pointer hover:bg-destructive/10"
+                                        onClick={() => setOnlyBogo(false)}
+                                    >
+                                        <span>🎁 Buy 1 Get 1</span>
                                         <span className="text-xs">&times;</span>
                                     </Badge>
                                 )}

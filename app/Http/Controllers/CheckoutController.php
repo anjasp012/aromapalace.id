@@ -86,16 +86,21 @@ class CheckoutController extends Controller
         }
 
         $items = [];
+        $voucherItems = [];
         $subtotal = 0;
+        $bogoDiscount = 0;
 
         foreach ($cartRecords as $record) {
             $product = CatalogService::formatProduct($record->product);
             $variant = $record->variant;
             $unitPrice = $variant ? (int) $variant->price : (int) ($product['raw_price'] ?? 0);
             $volume = $variant ? (int) $variant->volume : (int) filter_var($product['volume'] ?? 50, FILTER_SANITIZE_NUMBER_INT);
+            $isBogo = (bool) $record->product->is_bogo;
+            $bogoCalc = CatalogService::calculateBogoForItem($isBogo, $unitPrice, (int) $record->quantity);
 
             $itemTotal = $unitPrice * $record->quantity;
             $subtotal += $itemTotal;
+            $bogoDiscount += $bogoCalc['discount'];
 
             $items[] = [
                 'id' => $record->id,
@@ -108,9 +113,22 @@ class CheckoutController extends Controller
                 'unit_price_formatted' => 'Rp '.number_format($unitPrice, 0, ',', '.'),
                 'total_price' => $itemTotal,
                 'total_price_formatted' => 'Rp '.number_format($itemTotal, 0, ',', '.'),
+                'is_bogo' => $isBogo,
+                'bogo_free_qty' => $bogoCalc['free_qty'],
+                'bogo_discount' => $bogoCalc['discount'],
+                'bogo_discount_formatted' => 'Rp '.number_format($bogoCalc['discount'], 0, ',', '.'),
+                'effective_total' => $bogoCalc['effective_total'],
+                'effective_total_formatted' => 'Rp '.number_format($bogoCalc['effective_total'], 0, ',', '.'),
                 'product' => $product,
             ];
+
+            $voucherItems[] = [
+                'product_id' => $record->product_id,
+                'total_price' => $bogoCalc['effective_total'],
+            ];
         }
+
+        $netSubtotal = max(0, $subtotal - $bogoDiscount);
 
         // Voucher handling from query or session
         if ($request->has('remove_voucher')) {
@@ -122,7 +140,7 @@ class CheckoutController extends Controller
                 session(['applied_voucher' => $initialVoucher]);
             }
         }
-        $discountAmount = $this->calculateDiscount($initialVoucher, $subtotal, $user, $items);
+        $discountAmount = $this->calculateDiscount($initialVoucher, $netSubtotal, $user, $voucherItems);
         if ($initialVoucher !== '' && $discountAmount === 0) {
             $vCheck = Voucher::where('code', $initialVoucher)->first();
             if ($vCheck && $vCheck->hasBeenUsedBy($user)) {
@@ -130,7 +148,7 @@ class CheckoutController extends Controller
                 $initialVoucher = '';
             }
         }
-        $total = max(0, $subtotal - $discountAmount);
+        $total = max(0, $netSubtotal - $discountAmount);
 
         $usedOrders = Order::where('user_id', $user->id)
             ->where('status', '!=', 'dibatalkan')
@@ -195,7 +213,7 @@ class CheckoutController extends Controller
             ? Product::whereIn('id', $allProductIds)->pluck('name', 'id')->all()
             : [];
 
-        $availableVouchers = $vouchers->map(function (Voucher $v) use ($userRedeemedCodes, $subtotal, $items, $productNames) {
+        $availableVouchers = $vouchers->map(function (Voucher $v) use ($userRedeemedCodes, $netSubtotal, $items, $productNames) {
             $isReward = $v->voucher_type === 'reward' || in_array(strtoupper(trim($v->code)), $userRedeemedCodes, true) || str_starts_with($v->code, 'REW-');
             $applicableIds = ! empty($v->applicable_product_ids) ? array_map('intval', (array) $v->applicable_product_ids) : [];
 
@@ -207,11 +225,11 @@ class CheckoutController extends Controller
             }
 
             $hasApplicableItems = true;
-            $applicableSubtotal = $subtotal;
+            $applicableSubtotal = $netSubtotal;
             if ($v->applicable_type === 'specific' && ! empty($applicableIds)) {
                 $matchingItems = array_filter($items, fn ($it) => in_array((int) $it['product_id'], $applicableIds, true));
                 $hasApplicableItems = ! empty($matchingItems);
-                $applicableSubtotal = array_sum(array_column($matchingItems, 'total_price'));
+                $applicableSubtotal = array_sum(array_map(fn ($it) => (int) ($it['effective_total'] ?? $it['total_price']), $matchingItems));
             }
 
             $meetsMinOrder = $applicableSubtotal >= $v->min_order_amount;
@@ -318,6 +336,10 @@ class CheckoutController extends Controller
             'items' => $items,
             'subtotal' => $subtotal,
             'subtotal_formatted' => 'Rp '.number_format($subtotal, 0, ',', '.'),
+            'bogo_discount' => $bogoDiscount,
+            'bogo_discount_formatted' => 'Rp '.number_format($bogoDiscount, 0, ',', '.'),
+            'net_subtotal' => $netSubtotal,
+            'net_subtotal_formatted' => 'Rp '.number_format($netSubtotal, 0, ',', '.'),
             'shipping_fee' => $initialShippingCost,
             'shipping_fee_formatted' => $initialShippingCost > 0 ? 'Rp '.number_format($initialShippingCost, 0, ',', '.') : 'Ongkos kirim dihitung saat pemilihan kurir',
             'discount_amount' => $discountAmount,
@@ -503,15 +525,20 @@ class CheckoutController extends Controller
             }
 
             $orderItemsData = [];
+            $voucherItemsData = [];
             $subtotal = 0;
+            $bogoDiscount = 0;
 
             foreach ($cartRecords as $record) {
                 $product = CatalogService::formatProduct($record->product);
                 $variant = $record->variant;
                 $unitPrice = $variant ? (int) $variant->price : (int) ($product['raw_price'] ?? 0);
                 $volume = $variant ? (int) $variant->volume : (int) filter_var($product['volume'] ?? 50, FILTER_SANITIZE_NUMBER_INT);
+                $isBogo = (bool) $record->product->is_bogo;
+                $bogoCalc = CatalogService::calculateBogoForItem($isBogo, $unitPrice, (int) $record->quantity);
                 $itemTotal = $unitPrice * $record->quantity;
                 $subtotal += $itemTotal;
+                $bogoDiscount += $bogoCalc['discount'];
 
                 $orderItemsData[] = [
                     'product_id' => $record->product_id,
@@ -523,7 +550,14 @@ class CheckoutController extends Controller
                     'quantity' => $record->quantity,
                     'total_price' => $itemTotal,
                 ];
+
+                $voucherItemsData[] = [
+                    'product_id' => $record->product_id,
+                    'total_price' => $bogoCalc['effective_total'],
+                ];
             }
+
+            $netSubtotal = max(0, $subtotal - $bogoDiscount);
 
             $voucherCode = strtoupper(trim((string) ($validated['voucher_code'] ?? '')));
             $voucher = $voucherCode !== '' ? Voucher::where('code', $voucherCode)->first() : null;
@@ -564,10 +598,11 @@ class CheckoutController extends Controller
 
             $deliveryType = $validated['delivery_type'] ?? 'delivery';
             $shippingCost = $deliveryType === 'delivery' ? max(0, (int) ($validated['shipping_cost'] ?? 0)) : 0;
-            $discountAmount = $voucher
-                ? $voucher->calculateDiscount($subtotal, $user->id, $orderItemsData, $shippingCost)
-                : $this->calculateDiscount($voucherCode, $subtotal, $user->id, $orderItemsData, $shippingCost);
-            $voucherId = ($voucher && $discountAmount > 0) ? $voucher->id : null;
+            $voucherDiscount = $voucher
+                ? $voucher->calculateDiscount($netSubtotal, $user->id, $voucherItemsData, $shippingCost)
+                : $this->calculateDiscount($voucherCode, $netSubtotal, $user->id, $voucherItemsData, $shippingCost);
+            $voucherId = ($voucher && $voucherDiscount > 0) ? $voucher->id : null;
+            $discountAmount = $bogoDiscount + $voucherDiscount;
             $insuranceCost = $request->boolean('insurance') ? 9000 : 0;
             $baseTotal = max(0, $subtotal - $discountAmount + $shippingCost + $insuranceCost);
             $totalAmount = $baseTotal;
@@ -792,6 +827,7 @@ class CheckoutController extends Controller
                 $paymentStatus,
                 $subtotal,
                 $discountAmount,
+                $bogoDiscount,
                 $voucherCode,
                 $voucherId,
                 $totalAmount,
@@ -883,6 +919,7 @@ class CheckoutController extends Controller
                     'status' => $paymentStatus === 'paid' ? 'diproses' : 'menunggu_pembayaran',
                     'subtotal' => $subtotal,
                     'discount_amount' => $discountAmount,
+                    'bogo_discount' => $bogoDiscount,
                     'voucher_code' => $voucherCode ?: null,
                     'voucher_id' => $voucherId,
                     'total_amount' => $totalAmount,

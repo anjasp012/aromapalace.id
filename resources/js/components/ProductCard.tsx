@@ -38,6 +38,7 @@ export interface ProductItem {
     is_new_arrivals?: boolean;
     is_best_sellers?: boolean;
     is_special_offers?: boolean;
+    is_bogo?: boolean;
     rating: number;
     reviewsCount?: number;
     reviews_count?: number;
@@ -146,6 +147,11 @@ export default function ProductCard({
                     {product.is_special_offers && (
                         <Badge className="text-[9px] sm:text-[10px] bg-[#8c263e] hover:bg-[#8c263e] text-white font-medium border-0 shadow-xs px-1.5 sm:px-2 py-0 sm:py-0.5">
                             {isEn ? 'Special Offer' : 'Promo Spesial'}
+                        </Badge>
+                    )}
+                    {product.is_bogo && (
+                        <Badge className="text-[9px] sm:text-[10px] bg-gradient-to-r from-[#4A070B] to-[#7A131A] text-[#F5DFA6] font-bold tracking-wide border border-[#C5A059]/60 shadow-xs px-1.5 sm:px-2 py-0 sm:py-0.5">
+                            {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                         </Badge>
                     )}
                 </div>
