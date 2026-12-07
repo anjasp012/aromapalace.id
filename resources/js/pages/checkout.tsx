@@ -1461,7 +1461,7 @@ export default function CheckoutPage({
                                                         {formatProductName(item.product?.name)}
                                                     </h3>
                                                     {item.is_bogo && (
-                                                        <span className="inline-flex items-center text-[10px] font-bold bg-yellow-400 text-neutral-950 border border-yellow-500/80 px-1.5 py-0.5 rounded">
+                                                        <span className="inline-flex items-center text-[10px] font-medium bg-yellow-400 text-neutral-950 px-2 py-0.5 rounded-md">
                                                             🎁 {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                                                         </span>
                                                     )}

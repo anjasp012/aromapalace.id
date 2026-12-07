@@ -150,7 +150,7 @@ export default function ProductCard({
                         </Badge>
                     )}
                     {product.is_bogo && (
-                        <Badge className="text-[9px] sm:text-[10px] bg-yellow-400 hover:bg-yellow-400 text-neutral-950 font-bold tracking-wide border border-yellow-500/80 shadow-xs px-1.5 sm:px-2 py-0 sm:py-0.5">
+                        <Badge className="text-[9px] sm:text-[10px] bg-yellow-400 hover:bg-yellow-400 text-neutral-950 font-medium border-0 shadow-xs px-1.5 sm:px-2 py-0 sm:py-0.5">
                             {isEn ? 'Buy 1 Get 1' : 'Beli 1 Gratis 1'}
                         </Badge>
                     )}

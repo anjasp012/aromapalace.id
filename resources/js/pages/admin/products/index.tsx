@@ -581,7 +581,7 @@ export default function AdminProductsIndex({
                                                         </Badge>
                                                     )}
                                                     {product.is_bogo && (
-                                                        <Badge className="text-[9px] bg-yellow-400 hover:bg-yellow-400 text-neutral-950 border border-yellow-500/80 py-0 h-4 font-bold">
+                                                        <Badge className="text-[9px] bg-yellow-400 hover:bg-yellow-400 text-neutral-950 border-0 py-0 h-4 font-medium">
                                                             Buy 1 Get 1
                                                         </Badge>
                                                     )}
