@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table) {
-            if (! Schema::hasColumn('orders', 'payment_link')) {
-                $table->text('payment_link')->nullable()->after('payment_code');
+            if (! Schema::hasColumn('orders', 'payment_url')) {
+                $table->text('payment_url')->nullable()->after('payment_code');
             }
         });
     }
@@ -24,8 +24,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('orders', function (Blueprint $table) {
-            if (Schema::hasColumn('orders', 'payment_link')) {
-                $table->dropColumn('payment_link');
+            if (Schema::hasColumn('orders', 'payment_url')) {
+                $table->dropColumn('payment_url');
             }
         });
     }

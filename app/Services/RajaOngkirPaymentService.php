@@ -119,10 +119,8 @@ class RajaOngkirPaymentService
 
             $json = $response->json();
             if (is_array($json)) {
-                dd($json);
                 return $json;
             }
-            
 
             return [
                 'meta' => [

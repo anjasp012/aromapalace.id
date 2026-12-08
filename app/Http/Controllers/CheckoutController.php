@@ -731,7 +731,7 @@ class CheckoutController extends Controller
                     ?: ($pData['payment_id'] ?? ($pData['id'] ?? null)))));
 
                 $gatewayPaymentId = $pData['payment_id'] ?? ($pData['id'] ?? null);
-                $gatewayPaymentLink = $pData['payment_link'] ?? null;
+                $gatewayPaymentUrl = $pData['payment_url'] ?? null;
 
                 // Parse expired_at from payment gateway response
                 $rawExpiredAt = $pData['expired_at']
@@ -849,7 +849,7 @@ class CheckoutController extends Controller
                 $totalAmount,
                 $orderItemsData,
                 $gatewayPaymentId,
-                $gatewayPaymentLink,
+                $gatewayPaymentUrl,
                 $expiredAt
             ) {
                 // 2. Race condition guard: Lock Cart Items and verify cart is still available
@@ -941,7 +941,7 @@ class CheckoutController extends Controller
                     'voucher_id' => $voucherId,
                     'total_amount' => $totalAmount,
                     'payment_notes' => $gatewayPaymentId,
-                    'payment_link' => $gatewayPaymentLink,
+                    'payment_link' => $gatewayPaymentUrl,
                     'expired_at' => $expiredAt,
                     'notes' => $validated['notes'] ?? null,
                 ]);

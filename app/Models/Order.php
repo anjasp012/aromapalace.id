@@ -38,7 +38,7 @@ use Illuminate\Support\Carbon;
  * @property string $payment_method
  * @property string|null $payment_channel
  * @property string|null $payment_code
- * @property string|null $payment_link
+ * @property string|null $payment_url
  * @property string $payment_status
  * @property string|null $status
  * @property Carbon|null $expired_at
@@ -86,7 +86,7 @@ use Illuminate\Support\Carbon;
     'payment_method',
     'payment_channel',
     'payment_code',
-    'payment_link',
+    'payment_url',
     'payment_status',
     'payment_proof',
     'payment_proof_uploaded_at',
