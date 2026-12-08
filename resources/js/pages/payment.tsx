@@ -348,8 +348,8 @@ function PaymentContent({ order }: PaymentProps) {
     const methodDisplayName = isQris
         ? (isEn ? 'Realtime QRIS' : 'QRIS Realtime')
         : order.payment_method?.includes('va')
-        ? cleanPaymentChannel || 'Virtual Account'
-        : cleanPaymentChannel || (isEn ? 'Bank Transfer' : 'Transfer Bank');
+            ? cleanPaymentChannel || 'Virtual Account'
+            : cleanPaymentChannel || (isEn ? 'Bank Transfer' : 'Transfer Bank');
 
     return (
         <Layout>
@@ -358,8 +358,8 @@ function PaymentContent({ order }: PaymentProps) {
                     isPaid
                         ? (isEn ? `Payment Successful #${order.order_number} • Aroma Palace` : `Pembayaran Berhasil #${order.order_number} • Aroma Palace`)
                         : isCanceled
-                        ? (isEn ? `Order Canceled #${order.order_number} • Aroma Palace` : `Pesanan Dibatalkan #${order.order_number} • Aroma Palace`)
-                        : (isEn ? `Complete Payment #${order.order_number} • Aroma Palace` : `Selesaikan Pembayaran #${order.order_number} • Aroma Palace`)
+                            ? (isEn ? `Order Canceled #${order.order_number} • Aroma Palace` : `Pesanan Dibatalkan #${order.order_number} • Aroma Palace`)
+                            : (isEn ? `Complete Payment #${order.order_number} • Aroma Palace` : `Selesaikan Pembayaran #${order.order_number} • Aroma Palace`)
                 }
             />
 
@@ -388,8 +388,8 @@ function PaymentContent({ order }: PaymentProps) {
                         {isPaid
                             ? (isEn ? `Fragrance order #${order.order_number} has been verified and fully paid.` : `Pesanan wewangian nomor #${order.order_number} telah berhasil dikonfirmasi lunas.`)
                             : isCanceled
-                            ? (isEn ? `The 24-hour payment limit for order #${order.order_number} has expired and the reserved items were returned to inventory.` : `Batas waktu pembayaran 24 jam untuk pesanan #${order.order_number} telah berakhir dan stok telah dikembalikan ke inventaris.`)
-                            : (isEn ? `Complete your payment within the given time limit to finish order #${order.order_number}.` : `Lakukan pembayaran sesuai batas waktu yang ditentukan untuk menyelesaikan pesanan #${order.order_number}.`)}
+                                ? (isEn ? `The 24-hour payment limit for order #${order.order_number} has expired and the reserved items were returned to inventory.` : `Batas waktu pembayaran 24 jam untuk pesanan #${order.order_number} telah berakhir dan stok telah dikembalikan ke inventaris.`)
+                                : (isEn ? `Complete your payment within the given time limit to finish order #${order.order_number}.` : `Lakukan pembayaran sesuai batas waktu yang ditentukan untuk menyelesaikan pesanan #${order.order_number}.`)}
                     </p>
                 </div>
             </div>
@@ -415,11 +415,11 @@ function PaymentContent({ order }: PaymentProps) {
                             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                                 {isEn ? (
                                     <>
-                                        Order transaction <strong className="text-foreground">#{order.order_number}</strong> has been successfully verified. Our curators are preparing your luxurious fragrance.
+                                        Order transaction <strong className="text-foreground">#{order.order_number}</strong> has been successfully verified. Your order is being processed.
                                     </>
                                 ) : (
                                     <>
-                                        Transaksi pesanan <strong className="text-foreground">#{order.order_number}</strong> telah berhasil diverifikasi lunas. Kurator kami sedang menyiapkan wewangian mewah pesanan Anda.
+                                        Transaksi pesanan <strong className="text-foreground">#{order.order_number}</strong> telah berhasil diverifikasi lunas. Pesanan Anda sedang diproses.
                                     </>
                                 )}
                             </p>
@@ -987,8 +987,8 @@ function PaymentContent({ order }: PaymentProps) {
                                         {isPaymentLink
                                             ? (isEn ? 'Payment Link Details' : 'Rincian Pembayaran')
                                             : isQris
-                                            ? (isEn ? 'QRIS Payment Details' : 'Rincian Pembayaran QRIS')
-                                            : (isEn ? 'Virtual Account Details' : 'Rincian Virtual Account')}
+                                                ? (isEn ? 'QRIS Payment Details' : 'Rincian Pembayaran QRIS')
+                                                : (isEn ? 'Virtual Account Details' : 'Rincian Virtual Account')}
                                     </h2>
                                 </div>
                                 <div>
