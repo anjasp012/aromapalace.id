@@ -941,7 +941,7 @@ class CheckoutController extends Controller
                     'voucher_id' => $voucherId,
                     'total_amount' => $totalAmount,
                     'payment_notes' => $gatewayPaymentId,
-                    'payment_link' => $gatewayPaymentUrl,
+                    'payment_url' => $gatewayPaymentUrl,
                     'expired_at' => $expiredAt,
                     'notes' => $validated['notes'] ?? null,
                 ]);
