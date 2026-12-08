@@ -84,11 +84,11 @@ class BannerController extends Controller
             return back()->withErrors(['image' => $uploadError])->withInput();
         }
 
-        $validated = $this->validateBannerPayload($request);
-
         $isBanner = $request->boolean('is_banner', false);
         $isSlider = $request->boolean('is_slider', false);
         $isPopup = $request->boolean('is_popup', false);
+
+        $validated = $this->validateBannerPayload($request, $isBanner, $isSlider);
 
         if ($placementError = $this->validatePlacements($isBanner, $isSlider, $isPopup)) {
             return back()->withErrors(['is_banner' => $placementError])->withInput();
@@ -108,7 +108,7 @@ class BannerController extends Controller
         $banner = Banner::create([
             'subtitle' => $validated['subtitle'] ?? null,
             'subtitle_en' => $validated['subtitle_en'] ?? null,
-            'title' => $validated['title'],
+            'title' => trim((string) ($validated['title'] ?? '')),
             'title_en' => $validated['title_en'] ?? null,
             'description' => $validated['description'] ?? null,
             'description_en' => $validated['description_en'] ?? null,
@@ -126,8 +126,10 @@ class BannerController extends Controller
             'sort_order' => $nextOrder,
         ]);
 
+        $displayTitle = $banner->title !== '' ? "'{$banner->title}'" : "#{$banner->id}";
+
         return redirect()->route('admin.banners.index')
-            ->with('success', "Promosi '{$banner->title}' berhasil ditambahkan.");
+            ->with('success', "Promosi {$displayTitle} berhasil ditambahkan.");
     }
 
     /**
@@ -158,11 +160,11 @@ class BannerController extends Controller
             return back()->withErrors(['image' => $uploadError])->withInput();
         }
 
-        $validated = $this->validateBannerPayload($request);
-
         $isBanner = $request->boolean('is_banner', false);
         $isSlider = $request->boolean('is_slider', false);
         $isPopup = $request->boolean('is_popup', false);
+
+        $validated = $this->validateBannerPayload($request, $isBanner, $isSlider);
 
         if ($placementError = $this->validatePlacements($isBanner, $isSlider, $isPopup, $banner->id)) {
             return back()->withErrors(['is_banner' => $placementError])->withInput();
@@ -180,7 +182,7 @@ class BannerController extends Controller
         $banner->update([
             'subtitle' => $validated['subtitle'] ?? null,
             'subtitle_en' => $validated['subtitle_en'] ?? null,
-            'title' => $validated['title'],
+            'title' => trim((string) ($validated['title'] ?? '')),
             'title_en' => $validated['title_en'] ?? null,
             'description' => $validated['description'] ?? null,
             'description_en' => $validated['description_en'] ?? null,
@@ -197,8 +199,10 @@ class BannerController extends Controller
             'is_popup' => $isPopup,
         ]);
 
+        $displayTitle = $banner->title !== '' ? "'{$banner->title}'" : "#{$banner->id}";
+
         return redirect()->route('admin.banners.index')
-            ->with('success', "Promosi '{$banner->title}' berhasil diperbarui.");
+            ->with('success', "Promosi {$displayTitle} berhasil diperbarui.");
     }
 
     /**
@@ -253,12 +257,14 @@ class BannerController extends Controller
      *
      * @return array<string, mixed>
      */
-    protected function validateBannerPayload(Request $request): array
+    protected function validateBannerPayload(Request $request, bool $isBanner = true, bool $isSlider = false): array
     {
+        $requiresTitle = $isBanner || $isSlider;
+
         return $request->validate([
             'subtitle' => ['nullable', 'string', 'max:255'],
             'subtitle_en' => ['nullable', 'string', 'max:255'],
-            'title' => ['required', 'string', 'max:255'],
+            'title' => [$requiresTitle ? 'required' : 'nullable', 'string', 'max:255'],
             'title_en' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
             'description_en' => ['nullable', 'string', 'max:1000'],

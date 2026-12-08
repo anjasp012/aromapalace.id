@@ -494,7 +494,7 @@ export default function AdminBannersIndex({
                                                             </Badge>
                                                         )}
                                                         <div className="font-semibold text-foreground line-clamp-1">
-                                                            {banner.title}
+                                                            {banner.title || `Popup Promo #${banner.id}`}
                                                         </div>
                                                         {banner.description && (
                                                             <p className="text-[11px] text-muted-foreground line-clamp-1">
@@ -636,7 +636,7 @@ export default function AdminBannersIndex({
                     <DialogHeader>
                         <DialogTitle>Konfirmasi Hapus Promosi</DialogTitle>
                         <DialogDescription>
-                            Apakah Anda yakin ingin menghapus <strong>{deleteTarget?.title}</strong>? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.
+                            Apakah Anda yakin ingin menghapus <strong>{deleteTarget?.title || `Popup Promo #${deleteTarget?.id}`}</strong>? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-0">

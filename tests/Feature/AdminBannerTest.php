@@ -73,7 +73,7 @@ test('admin can only have one banner item while slider and popup allow multiple 
 
     $this->actingAs($admin)
         ->post("http://{$adminDomain}/manajemen-banner", [
-            'title' => 'Popup 2',
+            'button_link' => '/products?tag=special-offers',
             'image' => '/images/logo.png',
             'is_banner' => false,
             'is_slider' => false,

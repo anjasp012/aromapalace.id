@@ -957,15 +957,29 @@ export default function Home({
                 )}
             </Dialog>
 
-            {/* POPUP 3: PROMOTIONAL POPUP(S) FROM UNIFIED CMS */}
+            {/* POPUP 3: PROMOTIONAL POPUP(S) FROM UNIFIED CMS (Image + Link only, sized to image) */}
             {promoPopups.length > 0 && (() => {
                 const currentPopup = promoPopups[activePopupIndex] || promoPopups[0];
-                if (!currentPopup) return null;
+                if (!currentPopup || !currentPopup.image) return null;
 
                 const hasMultiple = promoPopups.length > 1;
-                const popupSubtitle = pickText(currentPopup.subtitle || '', currentPopup.subtitle_en);
-                const popupTitle = pickText(currentPopup.title, currentPopup.title_en);
-                const popupDescription = pickText(currentPopup.description || '', currentPopup.description_en);
+                const popupAlt = pickText(currentPopup.title || 'Promo Popup', currentPopup.title_en);
+                const mediaElement = isVideoUrl(currentPopup.image) ? (
+                    <video
+                        src={currentPopup.image}
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        className="block max-h-[85vh] max-w-[92vw] sm:max-w-[85vw] w-auto h-auto"
+                    />
+                ) : (
+                    <img
+                        src={currentPopup.image}
+                        alt={popupAlt}
+                        className="block max-h-[85vh] max-w-[92vw] sm:max-w-[85vw] w-auto h-auto"
+                    />
+                );
 
                 return (
                     <Dialog
@@ -978,142 +992,83 @@ export default function Home({
                     >
                         <DialogContent
                             showCloseButton={false}
-                            className="w-[calc(100vw-28px)] max-w-[calc(100vw-28px)] sm:w-full sm:max-w-md p-0 gap-0 overflow-hidden rounded-2xl border border-[#E5A844]/30 bg-card shadow-2xl"
+                            className="w-fit max-w-[92vw] sm:max-w-[85vw] p-0 gap-0 border-0 bg-transparent shadow-none overflow-visible flex items-center justify-center"
                         >
-                            {/* Close button */}
-                            <button
-                                type="button"
-                                onClick={handleClosePromoPopup}
-                                aria-label={isEn ? 'Close promo popup' : 'Tutup popup promo'}
-                                className="absolute top-3 right-3 z-30 size-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-xs transition cursor-pointer"
-                            >
-                                <X className="size-4" />
-                            </button>
+                            <DialogTitle className="sr-only">{popupAlt}</DialogTitle>
+                            <DialogDescription className="sr-only">{popupAlt}</DialogDescription>
 
-                            {/* Multi-popup counter */}
-                            {hasMultiple && (
-                                <div className="absolute top-3 left-3 z-30 px-2.5 py-0.5 rounded-full bg-black/55 text-white text-[11px] font-semibold backdrop-blur-xs">
-                                    {activePopupIndex + 1} / {promoPopups.length}
-                                </div>
-                            )}
+                            <div className="relative inline-block rounded-2xl overflow-hidden shadow-2xl">
+                                {/* Close button */}
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleClosePromoPopup();
+                                    }}
+                                    aria-label={isEn ? 'Close promo popup' : 'Tutup popup promo'}
+                                    className="absolute top-2.5 right-2.5 z-30 size-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs transition cursor-pointer"
+                                >
+                                    <X className="size-4" />
+                                </button>
 
-                            {/* Media Showcase */}
-                            <div className="relative w-full bg-[#2B0305] flex items-center justify-center overflow-hidden">
-                                {currentPopup.image ? (
-                                    isVideoUrl(currentPopup.image) ? (
-                                        <video
-                                            src={currentPopup.image}
-                                            autoPlay
-                                            loop
-                                            muted
-                                            playsInline
-                                            className="w-full max-h-[58vh] object-contain"
-                                        />
-                                    ) : (
-                                        <img
-                                            src={currentPopup.image}
-                                            alt={popupTitle}
-                                            className="w-full max-h-[58vh] object-contain"
-                                        />
-                                    )
-                                ) : null}
+                                {/* Clickable Popup Media */}
+                                {currentPopup.button_link ? (
+                                    <Link
+                                        href={currentPopup.button_link}
+                                        onClick={handleClosePromoPopup}
+                                        className="block cursor-pointer"
+                                    >
+                                        {mediaElement}
+                                    </Link>
+                                ) : (
+                                    mediaElement
+                                )}
 
+                                {/* Multi-popup navigation */}
                                 {hasMultiple && (
                                     <>
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                setActivePopupIndex((prev) => (prev - 1 + promoPopups.length) % promoPopups.length)
-                                            }
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setActivePopupIndex((prev) => (prev - 1 + promoPopups.length) % promoPopups.length);
+                                            }}
                                             aria-label={isEn ? 'Previous promo' : 'Promo sebelumnya'}
-                                            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 size-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center transition cursor-pointer"
+                                            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-30 size-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs transition cursor-pointer"
                                         >
                                             <ChevronLeft className="size-4" />
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                setActivePopupIndex((prev) => (prev + 1) % promoPopups.length)
-                                            }
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setActivePopupIndex((prev) => (prev + 1) % promoPopups.length);
+                                            }}
                                             aria-label={isEn ? 'Next promo' : 'Promo berikutnya'}
-                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 size-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center transition cursor-pointer"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-30 size-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs transition cursor-pointer"
                                         >
                                             <ChevronRight className="size-4" />
                                         </button>
+                                        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-xs">
+                                            {promoPopups.map((item, idx) => (
+                                                <button
+                                                    key={item.id}
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setActivePopupIndex(idx);
+                                                    }}
+                                                    aria-label={`Popup ${idx + 1}`}
+                                                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                                        idx === activePopupIndex
+                                                            ? 'w-5 bg-white'
+                                                            : 'w-1.5 bg-white/50 hover:bg-white/80'
+                                                    }`}
+                                                />
+                                            ))}
+                                        </div>
                                     </>
                                 )}
-                            </div>
-
-                            {/* Content & CTA Footer */}
-                            <div className="p-4 sm:p-5 space-y-3 bg-card text-card-foreground">
-                                <DialogHeader className="text-left space-y-1">
-                                    {popupSubtitle && (
-                                        <Badge variant="secondary" className="w-fit text-[10px]">
-                                            {popupSubtitle}
-                                        </Badge>
-                                    )}
-                                    <DialogTitle className="text-base sm:text-lg font-bold leading-snug">
-                                        {popupTitle}
-                                    </DialogTitle>
-                                    {popupDescription && (
-                                        <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-                                            {popupDescription}
-                                        </DialogDescription>
-                                    )}
-                                </DialogHeader>
-
-                                {hasMultiple && (
-                                    <div className="flex items-center justify-center gap-1.5 pt-0.5">
-                                        {promoPopups.map((item, idx) => (
-                                            <button
-                                                key={item.id}
-                                                type="button"
-                                                onClick={() => setActivePopupIndex(idx)}
-                                                aria-label={`Popup ${idx + 1}`}
-                                                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                                    idx === activePopupIndex
-                                                        ? 'w-5 bg-[#4A070B] dark:bg-[#E5A844]'
-                                                        : 'w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'
-                                                }`}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-
-                                <div className="flex flex-wrap gap-2 pt-1">
-                                    {currentPopup.button_link && (
-                                        <Button
-                                            asChild
-                                            size="sm"
-                                            className="flex-1 bg-[#4A070B] hover:bg-[#360407] text-white cursor-pointer"
-                                        >
-                                            <Link href={currentPopup.button_link} onClick={handleClosePromoPopup}>
-                                                {pickText(
-                                                    currentPopup.button_text || (isEn ? 'View Promo' : 'Lihat Promo'),
-                                                    currentPopup.button_text_en
-                                                )}
-                                            </Link>
-                                        </Button>
-                                    )}
-                                    {currentPopup.secondary_button_link && (
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                            className="cursor-pointer"
-                                        >
-                                            <Link href={currentPopup.secondary_button_link} onClick={handleClosePromoPopup}>
-                                                {pickText(
-                                                    currentPopup.secondary_button_text || (isEn ? 'Explore' : 'Jelajahi'),
-                                                    currentPopup.secondary_button_text_en
-                                                )}
-                                            </Link>
-                                        </Button>
-                                    )}
-                                    <Button variant="ghost" size="sm" onClick={handleClosePromoPopup} className="cursor-pointer">
-                                        {isEn ? 'Close' : 'Tutup'}
-                                    </Button>
-                                </div>
                             </div>
                         </DialogContent>
                     </Dialog>

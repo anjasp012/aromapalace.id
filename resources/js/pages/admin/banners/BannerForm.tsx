@@ -105,6 +105,7 @@ export default function BannerForm({
     });
 
     const isBannerSlotTaken = Boolean(existingBannerItem) && !data.is_banner;
+    const isPopupOnly = data.is_popup && !data.is_banner && !data.is_slider;
 
     const handleFile = (file: File) => {
         const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v)$/i.test(file.name);
@@ -414,7 +415,7 @@ export default function BannerForm({
                     {/* Media Preview Box */}
                     {previewUrl && (
                         <div className="relative mt-4 rounded-xl overflow-hidden border bg-muted group max-w-xl mx-auto shadow-sm">
-                            <div className="aspect-[16/9] w-full overflow-hidden flex items-center justify-center bg-black/5 dark:bg-black/40">
+                            <div className={`${isPopupOnly ? 'max-h-[420px]' : 'aspect-[16/9]'} w-full overflow-hidden flex items-center justify-center bg-black/5 dark:bg-black/40`}>
                                 {isMediaVideo ? (
                                     <video
                                         src={previewUrl}
@@ -423,13 +424,13 @@ export default function BannerForm({
                                         muted
                                         playsInline
                                         controls
-                                        className="size-full object-cover"
+                                        className={isPopupOnly ? 'max-h-[420px] w-auto object-contain' : 'size-full object-cover'}
                                     />
                                 ) : (
                                     <img
                                         src={previewUrl}
                                         alt="Pratinjau Media"
-                                        className="size-full object-cover"
+                                        className={isPopupOnly ? 'max-h-[420px] w-auto object-contain' : 'size-full object-cover'}
                                         onError={(e) => {
                                             (e.target as HTMLElement).style.display = 'none';
                                         }}
@@ -490,124 +491,128 @@ export default function BannerForm({
                 </CardContent>
             </Card>
 
-            {/* 2. Bilingual Content Tabs */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <SlidersHorizontal className="size-4 text-primary" />
-                        <span>Konten Promosi (Teks Dwibahasa)</span>
-                    </CardTitle>
-                    <CardDescription>
-                        Isi subtitle (label badge opsional), judul utama, dan deskripsi dalam Bahasa Indonesia &amp; Inggris.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Tabs defaultValue="id" className="w-full">
-                        <TabsList className="grid w-full grid-cols-2 max-w-xs mb-4">
-                            <TabsTrigger value="id">Bahasa Indonesia</TabsTrigger>
-                            <TabsTrigger value="en">English (Opsional)</TabsTrigger>
-                        </TabsList>
+            {/* 2. Bilingual Content Tabs (Not needed for Popup-only: image + link only) */}
+            {!isPopupOnly && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                            <SlidersHorizontal className="size-4 text-primary" />
+                            <span>Konten Promosi (Teks Dwibahasa)</span>
+                        </CardTitle>
+                        <CardDescription>
+                            Isi subtitle (label badge opsional), judul utama, dan deskripsi dalam Bahasa Indonesia &amp; Inggris.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Tabs defaultValue="id" className="w-full">
+                            <TabsList className="grid w-full grid-cols-2 max-w-xs mb-4">
+                                <TabsTrigger value="id">Bahasa Indonesia</TabsTrigger>
+                                <TabsTrigger value="en">English (Opsional)</TabsTrigger>
+                            </TabsList>
 
-                        {/* Indonesian Fields */}
-                        <TabsContent value="id" className="space-y-4">
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Subtitle / Label Badge (ID)
-                                </label>
-                                <Input
-                                    type="text"
-                                    placeholder="Contoh: Penawaran Eksklusif"
-                                    value={data.subtitle}
-                                    onChange={(e) => setData('subtitle', e.target.value)}
-                                    className="text-xs"
-                                />
-                                {errors.subtitle && <p className="text-xs text-destructive">{errors.subtitle}</p>}
-                            </div>
+                            {/* Indonesian Fields */}
+                            <TabsContent value="id" className="space-y-4">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Subtitle / Label Badge (ID)
+                                    </label>
+                                    <Input
+                                        type="text"
+                                        placeholder="Contoh: Penawaran Eksklusif"
+                                        value={data.subtitle}
+                                        onChange={(e) => setData('subtitle', e.target.value)}
+                                        className="text-xs"
+                                    />
+                                    {errors.subtitle && <p className="text-xs text-destructive">{errors.subtitle}</p>}
+                                </div>
 
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Judul Utama (ID) <span className="text-destructive">*</span>
-                                </label>
-                                <Input
-                                    type="text"
-                                    placeholder="Contoh: Enchanted Holiday / Promo Spesial Hari Ini"
-                                    value={data.title}
-                                    onChange={(e) => setData('title', e.target.value)}
-                                    className="text-xs"
-                                    required
-                                />
-                                {errors.title && <p className="text-xs text-destructive">{errors.title}</p>}
-                            </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Judul Utama (ID) <span className="text-destructive">*</span>
+                                    </label>
+                                    <Input
+                                        type="text"
+                                        placeholder="Contoh: Enchanted Holiday / Promo Spesial Hari Ini"
+                                        value={data.title}
+                                        onChange={(e) => setData('title', e.target.value)}
+                                        className="text-xs"
+                                        required={!isPopupOnly}
+                                    />
+                                    {errors.title && <p className="text-xs text-destructive">{errors.title}</p>}
+                                </div>
 
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Deskripsi Promo (ID)
-                                </label>
-                                <Textarea
-                                    placeholder="Tuliskan deskripsi singkat mengenai promo atau koleksi..."
-                                    rows={3}
-                                    value={data.description}
-                                    onChange={(e) => setData('description', e.target.value)}
-                                    className="text-xs resize-none"
-                                />
-                                {errors.description && <p className="text-xs text-destructive">{errors.description}</p>}
-                            </div>
-                        </TabsContent>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Deskripsi Promo (ID)
+                                    </label>
+                                    <Textarea
+                                        placeholder="Tuliskan deskripsi singkat mengenai promo atau koleksi..."
+                                        rows={3}
+                                        value={data.description}
+                                        onChange={(e) => setData('description', e.target.value)}
+                                        className="text-xs resize-none"
+                                    />
+                                    {errors.description && <p className="text-xs text-destructive">{errors.description}</p>}
+                                </div>
+                            </TabsContent>
 
-                        {/* English Fields */}
-                        <TabsContent value="en" className="space-y-4">
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Subtitle / Badge Label (EN)
-                                </label>
-                                <Input
-                                    type="text"
-                                    placeholder="e.g. Exclusive Offer"
-                                    value={data.subtitle_en}
-                                    onChange={(e) => setData('subtitle_en', e.target.value)}
-                                    className="text-xs"
-                                />
-                            </div>
+                            {/* English Fields */}
+                            <TabsContent value="en" className="space-y-4">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Subtitle / Badge Label (EN)
+                                    </label>
+                                    <Input
+                                        type="text"
+                                        placeholder="e.g. Exclusive Offer"
+                                        value={data.subtitle_en}
+                                        onChange={(e) => setData('subtitle_en', e.target.value)}
+                                        className="text-xs"
+                                    />
+                                </div>
 
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Headline Title (EN)
-                                </label>
-                                <Input
-                                    type="text"
-                                    placeholder="e.g. Today's Special Deals!"
-                                    value={data.title_en}
-                                    onChange={(e) => setData('title_en', e.target.value)}
-                                    className="text-xs"
-                                />
-                            </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Headline Title (EN)
+                                    </label>
+                                    <Input
+                                        type="text"
+                                        placeholder="e.g. Today's Special Deals!"
+                                        value={data.title_en}
+                                        onChange={(e) => setData('title_en', e.target.value)}
+                                        className="text-xs"
+                                    />
+                                </div>
 
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Description (EN)
-                                </label>
-                                <Textarea
-                                    placeholder="Provide brief English description for international customers..."
-                                    rows={3}
-                                    value={data.description_en}
-                                    onChange={(e) => setData('description_en', e.target.value)}
-                                    className="text-xs resize-none"
-                                />
-                            </div>
-                        </TabsContent>
-                    </Tabs>
-                </CardContent>
-            </Card>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Description (EN)
+                                    </label>
+                                    <Textarea
+                                        placeholder="Provide brief English description for international customers..."
+                                        rows={3}
+                                        value={data.description_en}
+                                        onChange={(e) => setData('description_en', e.target.value)}
+                                        className="text-xs resize-none"
+                                    />
+                                </div>
+                            </TabsContent>
+                        </Tabs>
+                    </CardContent>
+                </Card>
+            )}
 
             {/* 3. Action Buttons & Links */}
             <Card>
                 <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2">
                         <LinkIcon className="size-4 text-primary" />
-                        <span>Arahan Tombol, Tautan &amp; Status</span>
+                        <span>{isPopupOnly ? 'Tautan & Status Popup' : 'Arahan Tombol, Tautan & Status'}</span>
                     </CardTitle>
                     <CardDescription>
-                        Atur tautan tujuan saat slider/banner/popup diklik, serta teks tombol untuk Banner dan Popup.
+                        {isPopupOnly
+                            ? 'Popup hanya menampilkan gambar penuh dengan 1 tautan tujuan ketika gambar diklik.'
+                            : 'Atur tautan tujuan saat slider/banner/popup diklik, serta teks tombol untuk Banner.'}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -625,76 +630,80 @@ export default function BannerForm({
                         {errors.button_link && <p className="text-xs text-destructive">{errors.button_link}</p>}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label className="text-xs font-medium text-foreground">
-                                Teks Tombol Utama (ID)
-                            </label>
-                            <Input
-                                type="text"
-                                placeholder="Belanja Promo / Eksplorasi Koleksi"
-                                value={data.button_text}
-                                onChange={(e) => setData('button_text', e.target.value)}
-                                className="text-xs"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-xs font-medium text-foreground">
-                                Teks Tombol Utama (EN)
-                            </label>
-                            <Input
-                                type="text"
-                                placeholder="Shop Promo / Explore Collection"
-                                value={data.button_text_en}
-                                onChange={(e) => setData('button_text_en', e.target.value)}
-                                className="text-xs"
-                            />
-                        </div>
-                    </div>
+                    {!isPopupOnly && (
+                        <>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Teks Tombol Utama (ID)
+                                    </label>
+                                    <Input
+                                        type="text"
+                                        placeholder="Belanja Promo / Eksplorasi Koleksi"
+                                        value={data.button_text}
+                                        onChange={(e) => setData('button_text', e.target.value)}
+                                        className="text-xs"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-medium text-foreground">
+                                        Teks Tombol Utama (EN)
+                                    </label>
+                                    <Input
+                                        type="text"
+                                        placeholder="Shop Promo / Explore Collection"
+                                        value={data.button_text_en}
+                                        onChange={(e) => setData('button_text_en', e.target.value)}
+                                        className="text-xs"
+                                    />
+                                </div>
+                            </div>
 
-                    <div className="pt-2 border-t">
-                        <p className="text-xs font-medium text-muted-foreground mb-3">
-                            Tombol Sekunder (Opsional, tampil pada Banner &amp; Popup):
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Teks Sekunder (ID)
-                                </label>
-                                <Input
-                                    type="text"
-                                    placeholder="Cek Keranjang"
-                                    value={data.secondary_button_text}
-                                    onChange={(e) => setData('secondary_button_text', e.target.value)}
-                                    className="text-xs"
-                                />
+                            <div className="pt-2 border-t">
+                                <p className="text-xs font-medium text-muted-foreground mb-3">
+                                    Tombol Sekunder (Opsional, tampil pada Banner):
+                                </p>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-medium text-foreground">
+                                            Teks Sekunder (ID)
+                                        </label>
+                                        <Input
+                                            type="text"
+                                            placeholder="Cek Keranjang"
+                                            value={data.secondary_button_text}
+                                            onChange={(e) => setData('secondary_button_text', e.target.value)}
+                                            className="text-xs"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-medium text-foreground">
+                                            Teks Sekunder (EN)
+                                        </label>
+                                        <Input
+                                            type="text"
+                                            placeholder="View Cart"
+                                            value={data.secondary_button_text_en}
+                                            onChange={(e) => setData('secondary_button_text_en', e.target.value)}
+                                            className="text-xs"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-medium text-foreground">
+                                            Arahan Tautan Sekunder
+                                        </label>
+                                        <Input
+                                            type="text"
+                                            placeholder="/cart"
+                                            value={data.secondary_button_link}
+                                            onChange={(e) => setData('secondary_button_link', e.target.value)}
+                                            className="text-xs font-mono"
+                                        />
+                                    </div>
+                                </div>
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Teks Sekunder (EN)
-                                </label>
-                                <Input
-                                    type="text"
-                                    placeholder="View Cart"
-                                    value={data.secondary_button_text_en}
-                                    onChange={(e) => setData('secondary_button_text_en', e.target.value)}
-                                    className="text-xs"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-xs font-medium text-foreground">
-                                    Arahan Tautan Sekunder
-                                </label>
-                                <Input
-                                    type="text"
-                                    placeholder="/cart"
-                                    value={data.secondary_button_link}
-                                    onChange={(e) => setData('secondary_button_link', e.target.value)}
-                                    className="text-xs font-mono"
-                                />
-                            </div>
-                        </div>
-                    </div>
+                        </>
+                    )}
 
                     <div className="pt-2 border-t flex items-center gap-2">
                         <input
