@@ -370,7 +370,7 @@ export default function Home({
                                                                         preload="auto"
                                                                         onEnded={(e) => {
                                                                             e.currentTarget.currentTime = 0;
-                                                                            e.currentTarget.play().catch(() => {});
+                                                                            e.currentTarget.play().catch(() => { });
                                                                         }}
                                                                         ref={(el) => {
                                                                             if (el) {
@@ -378,7 +378,7 @@ export default function Home({
                                                                                 el.muted = true;
                                                                                 el.loop = true;
                                                                                 if (el.paused) {
-                                                                                    el.play().catch(() => {});
+                                                                                    el.play().catch(() => { });
                                                                                 }
                                                                             }
                                                                         }}
@@ -774,7 +774,7 @@ export default function Home({
                     )}
 
                     {/* 10. VALUE PROPOSITIONS */}
-                    <Card className="bg-muted/40 p-6 sm:p-8 border-border shadow-none rounded-lg">
+                    {/* <Card className="bg-muted/40 p-6 sm:p-8 border-border shadow-none rounded-lg">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                             <div className="flex items-start gap-3.5">
                                 <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
@@ -848,7 +848,7 @@ export default function Home({
                                 </div>
                             </div>
                         </div>
-                    </Card>
+                    </Card> */}
                 </div>
             </div>
 
