@@ -971,13 +971,13 @@ export default function Home({
                         loop
                         muted
                         playsInline
-                        className="block max-h-[85vh] max-w-[92vw] sm:max-w-[85vw] w-auto h-auto"
+                        className="block max-h-[60vh] sm:max-h-[460px] max-w-[280px] sm:max-w-[340px] w-auto h-auto"
                     />
                 ) : (
                     <img
                         src={currentPopup.image}
                         alt={popupAlt}
-                        className="block max-h-[85vh] max-w-[92vw] sm:max-w-[85vw] w-auto h-auto"
+                        className="block max-h-[60vh] sm:max-h-[460px] max-w-[280px] sm:max-w-[340px] w-auto h-auto"
                     />
                 );
 
@@ -992,7 +992,7 @@ export default function Home({
                     >
                         <DialogContent
                             showCloseButton={false}
-                            className="w-fit max-w-[92vw] sm:max-w-[85vw] p-0 gap-0 border-0 bg-transparent shadow-none overflow-visible flex items-center justify-center"
+                            className="w-fit max-w-[280px] sm:max-w-[340px] p-0 gap-0 border-0 bg-transparent shadow-none overflow-visible flex items-center justify-center"
                         >
                             <DialogTitle className="sr-only">{popupAlt}</DialogTitle>
                             <DialogDescription className="sr-only">{popupAlt}</DialogDescription>
@@ -1006,9 +1006,9 @@ export default function Home({
                                         handleClosePromoPopup();
                                     }}
                                     aria-label={isEn ? 'Close promo popup' : 'Tutup popup promo'}
-                                    className="absolute top-2.5 right-2.5 z-30 size-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs transition cursor-pointer"
+                                    className="absolute top-2 right-2 z-30 size-7 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-xs transition cursor-pointer"
                                 >
-                                    <X className="size-4" />
+                                    <X className="size-3.5" />
                                 </button>
 
                                 {/* Clickable Popup Media */}

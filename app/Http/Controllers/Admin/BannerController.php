@@ -39,7 +39,7 @@ class BannerController extends Controller
             ->when($type === 'popup', fn ($q) => $q->where('is_popup', true))
             ->ordered();
 
-        $banners = $bannersQuery->paginate(50)->withQueryString();
+        $banners = $bannersQuery->get();
 
         $metrics = [
             'total_items' => Banner::count(),
@@ -62,15 +62,24 @@ class BannerController extends Controller
     /**
      * Show the create form for a unified Banner / Slider / Popup item.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
         $existingBanner = Banner::forBanner()->first(['id', 'title']);
+        $requestedType = $request->string('type')->trim()->value();
+        $defaultType = in_array($requestedType, ['banner', 'slider', 'popup'], true)
+            ? $requestedType
+            : 'slider';
+
+        if ($defaultType === 'banner' && $existingBanner) {
+            $defaultType = 'slider';
+        }
 
         return Inertia::render('admin/banners/create', [
             'existingBannerItem' => $existingBanner ? [
                 'id' => $existingBanner->id,
                 'title' => $existingBanner->title,
             ] : null,
+            'defaultType' => $defaultType,
         ]);
     }
 

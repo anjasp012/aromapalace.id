@@ -51,12 +51,14 @@ interface BannerFormProps {
     mode: 'create' | 'edit';
     banner?: UnifiedBannerRecord;
     existingBannerItem?: ExistingBannerSlotInfo | null;
+    defaultType?: 'banner' | 'slider' | 'popup';
 }
 
 export default function BannerForm({
     mode,
     banner,
     existingBannerItem = null,
+    defaultType = 'slider',
 }: BannerFormProps) {
     const isEdit = mode === 'edit' && Boolean(banner?.id);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -99,13 +101,14 @@ export default function BannerForm({
         secondary_button_link: banner?.secondary_button_link || '',
         image: null,
         is_active: banner ? Boolean(banner.is_active) : true,
-        is_banner: banner ? Boolean(banner.is_banner) : false,
-        is_slider: banner ? Boolean(banner.is_slider) : true,
-        is_popup: banner ? Boolean(banner.is_popup) : false,
+        is_banner: banner ? Boolean(banner.is_banner) : defaultType === 'banner',
+        is_slider: banner ? Boolean(banner.is_slider) : defaultType === 'slider',
+        is_popup: banner ? Boolean(banner.is_popup) : defaultType === 'popup',
     });
 
     const isBannerSlotTaken = Boolean(existingBannerItem) && !data.is_banner;
     const isPopupOnly = data.is_popup && !data.is_banner && !data.is_slider;
+    const showsContentSection = data.is_banner || data.is_slider;
 
     const handleFile = (file: File) => {
         const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v)$/i.test(file.name);
@@ -228,19 +231,26 @@ export default function BannerForm({
                 </div>
             </div>
 
-            {/* 0. Placement Checkboxes Card (Banner / Slider / Popup) */}
+            {/* BAGIAN 1: JENIS PENEMPATAN & STATUS */}
             <Card id="placement-section" className={errors.is_banner ? 'border-destructive' : ''}>
                 <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <Layers className="size-4 text-primary" />
-                        <span>Penempatan Tampilan</span>
-                        <span className="text-destructive font-bold text-xs">* (Centang minimal 1)</span>
-                    </CardTitle>
-                    <CardDescription>
-                        Tentukan di mana materi promosi ini ditampilkan. Penempatan <strong>Banner</strong> maksimal hanya 1 item, sedangkan <strong>Slider</strong> dan <strong>Popup</strong> dapat lebih dari 1 item.
-                    </CardDescription>
+                    <div className="flex items-center gap-2.5">
+                        <span className="size-6 rounded-full bg-[#4A070B] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                            1
+                        </span>
+                        <div>
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <Layers className="size-4 text-primary" />
+                                <span>Jenis &amp; Penempatan Tampilan</span>
+                                <span className="text-destructive font-bold text-xs">* (Centang minimal 1)</span>
+                            </CardTitle>
+                            <CardDescription>
+                                Pilih kategori penempatan. <strong>Banner</strong> maksimal 1 item, sedangkan <strong>Slider</strong> dan <strong>Popup</strong> dapat lebih dari 1 item.
+                            </CardDescription>
+                        </div>
+                    </div>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                         {/* Checkbox: Banner (Max 1) */}
                         <label
@@ -330,7 +340,7 @@ export default function BannerForm({
                                     </Badge>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                                    Popup promo otomatis saat pengunjung membuka beranda.
+                                    Popup gambar ukuran asli + 1 tautan saat beranda dibuka.
                                 </p>
                             </div>
                         </label>
@@ -351,159 +361,207 @@ export default function BannerForm({
                             <span>{errors.is_banner}</span>
                         </div>
                     )}
+
+                    <div className="pt-3 border-t flex items-center gap-2.5">
+                        <input
+                            id="is_active"
+                            type="checkbox"
+                            checked={data.is_active}
+                            onChange={(e) => setData('is_active', e.target.checked)}
+                            className="size-4 rounded border-border text-[#4A070B] focus:ring-[#4A070B]"
+                        />
+                        <label htmlFor="is_active" className="text-xs font-semibold text-foreground cursor-pointer">
+                            Aktifkan promosi ini agar tampil di beranda storefront
+                        </label>
+                    </div>
                 </CardContent>
             </Card>
 
-            {/* 1. Media Upload Card */}
+            {/* BAGIAN 2: MEDIA & TAUTAN UTAMA (Dipakai semua jenis: Banner, Slider, dan Popup) */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <ImageIcon className="size-4 text-primary" />
-                        <span>Media Promosi (Gambar / GIF / Video)</span>
-                        {!isEdit && <span className="text-destructive font-bold text-xs">* (Wajib diunggah)</span>}
-                    </CardTitle>
-                    <CardDescription>
-                        Unggah gambar, animasi GIF, atau video loop dari perangkat Anda.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif,video/mp4,video/webm,video/ogg,video/quicktime"
-                        className="hidden"
-                        onChange={handleFileChange}
-                        onClick={(e) => e.stopPropagation()}
-                    />
-                    <div
-                        id="media-dropzone"
-                        onDragOver={handleDragOver}
-                        onDragLeave={handleDragLeave}
-                        onDrop={handleDrop}
-                        onClick={() => fileInputRef.current?.click()}
-                        className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${errors.image
-                            ? 'border-destructive bg-destructive/5 ring-2 ring-destructive/20'
-                            : isDragging
-                                ? 'border-primary bg-primary/5 scale-[0.99]'
-                                : 'border-border hover:border-primary/60 hover:bg-muted/40'
-                            }`}
-                    >
-                        <div className="flex flex-col items-center justify-center gap-2">
-                            <div
-                                className={`size-12 rounded-full flex items-center justify-center ${errors.image
-                                    ? 'bg-destructive/10 text-destructive'
-                                    : 'bg-primary/10 text-primary'
-                                    }`}
-                            >
-                                <Upload className="size-6" />
-                            </div>
-                            <div className="text-sm font-semibold text-foreground">
-                                {previewUrl ? 'Klik atau seret berkas untuk mengganti media' : 'Klik untuk memilih atau seret berkas media ke sini'}
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                                Mendukung Foto (JPG, PNG, WEBP, GIF Maks. 10MB) &amp; Video (MP4, WEBM, MOV Maks. 50MB)
-                            </p>
+                    <div className="flex items-center gap-2.5">
+                        <span className="size-6 rounded-full bg-[#4A070B] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                            2
+                        </span>
+                        <div>
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <ImageIcon className="size-4 text-primary" />
+                                <span>{isPopupOnly ? 'Gambar & Tautan Popup' : 'Media & Tautan Utama'}</span>
+                                {!isEdit && <span className="text-destructive font-bold text-xs">* (Wajib)</span>}
+                            </CardTitle>
+                            <CardDescription>
+                                {isPopupOnly
+                                    ? 'Popup hanya menampilkan media gambar/video sesuai ukuran aslinya dan 1 tautan saat diklik.'
+                                    : 'Unggah media gambar/GIF/video dan masukkan tautan tujuan utama.'}
+                            </CardDescription>
                         </div>
                     </div>
-
-                    {errors.image && (
-                        <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive font-medium flex items-center gap-2">
-                            <span>⚠️ {errors.image}</span>
-                        </div>
-                    )}
-
-                    {/* Media Preview Box */}
-                    {previewUrl && (
-                        <div className="relative mt-4 rounded-xl overflow-hidden border bg-muted group max-w-xl mx-auto shadow-sm">
-                            <div className={`${isPopupOnly ? 'max-h-[420px]' : 'aspect-[16/9]'} w-full overflow-hidden flex items-center justify-center bg-black/5 dark:bg-black/40`}>
-                                {isMediaVideo ? (
-                                    <video
-                                        src={previewUrl}
-                                        autoPlay
-                                        loop
-                                        muted
-                                        playsInline
-                                        controls
-                                        className={isPopupOnly ? 'max-h-[420px] w-auto object-contain' : 'size-full object-cover'}
-                                    />
-                                ) : (
-                                    <img
-                                        src={previewUrl}
-                                        alt="Pratinjau Media"
-                                        className={isPopupOnly ? 'max-h-[420px] w-auto object-contain' : 'size-full object-cover'}
-                                        onError={(e) => {
-                                            (e.target as HTMLElement).style.display = 'none';
-                                        }}
-                                    />
-                                )}
-                            </div>
-                            <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
-                                <Badge className="bg-black/75 backdrop-blur-md text-white text-[10px] border-none font-medium px-2 py-0.5">
-                                    {isMediaVideo
-                                        ? 'Video (Looping)'
-                                        : isGifUrl(previewUrl)
-                                            ? 'GIF Animasi'
-                                            : data.image instanceof File
-                                                ? 'File Baru'
-                                                : 'Media Terpasang'}
-                                </Badge>
-                            </div>
-                            {data.image instanceof File && (
-                                <div className="px-3 py-2 bg-background/90 border-t flex items-center justify-between text-xs">
-                                    <span className="truncate max-w-[280px] font-medium text-foreground">
-                                        {data.image.name}
-                                    </span>
-                                    <span className="text-muted-foreground font-mono text-[11px]">
-                                        {(data.image.size / (1024 * 1024)).toFixed(2)} MB
-                                    </span>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                    <div className="space-y-3">
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif,video/mp4,video/webm,video/ogg,video/quicktime"
+                            className="hidden"
+                            onChange={handleFileChange}
+                            onClick={(e) => e.stopPropagation()}
+                        />
+                        <div
+                            id="media-dropzone"
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={handleDrop}
+                            onClick={() => fileInputRef.current?.click()}
+                            className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${errors.image
+                                ? 'border-destructive bg-destructive/5 ring-2 ring-destructive/20'
+                                : isDragging
+                                    ? 'border-primary bg-primary/5 scale-[0.99]'
+                                    : 'border-border hover:border-primary/60 hover:bg-muted/40'
+                                }`}
+                        >
+                            <div className="flex flex-col items-center justify-center gap-2">
+                                <div
+                                    className={`size-12 rounded-full flex items-center justify-center ${errors.image
+                                        ? 'bg-destructive/10 text-destructive'
+                                        : 'bg-primary/10 text-primary'
+                                        }`}
+                                >
+                                    <Upload className="size-6" />
                                 </div>
-                            )}
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        fileInputRef.current?.click();
-                                    }}
-                                    className="bg-white/90 text-foreground hover:bg-white cursor-pointer"
-                                >
-                                    <Upload className="size-4 mr-1.5" />
-                                    <span>Ganti File</span>
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleRemoveOrResetImage();
-                                    }}
-                                    className="cursor-pointer"
-                                >
-                                    <Trash2 className="size-4 mr-1.5" />
-                                    <span>{isEdit ? 'Reset Semula' : 'Hapus Media'}</span>
-                                </Button>
+                                <div className="text-sm font-semibold text-foreground">
+                                    {previewUrl ? 'Klik atau seret berkas untuk mengganti media' : 'Klik untuk memilih atau seret berkas media ke sini'}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    Mendukung Foto (JPG, PNG, WEBP, GIF Maks. 10MB) &amp; Video (MP4, WEBM, MOV Maks. 50MB)
+                                </p>
                             </div>
                         </div>
-                    )}
+
+                        {errors.image && (
+                            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-xs text-destructive font-medium flex items-center gap-2">
+                                <span>⚠️ {errors.image}</span>
+                            </div>
+                        )}
+
+                        {previewUrl && (
+                            <div className="relative mt-4 rounded-xl overflow-hidden border bg-muted group max-w-xl mx-auto shadow-sm">
+                                <div className={`${isPopupOnly ? 'max-h-[420px]' : 'aspect-[16/9]'} w-full overflow-hidden flex items-center justify-center bg-black/5 dark:bg-black/40`}>
+                                    {isMediaVideo ? (
+                                        <video
+                                            src={previewUrl}
+                                            autoPlay
+                                            loop
+                                            muted
+                                            playsInline
+                                            controls
+                                            className={isPopupOnly ? 'max-h-[420px] w-auto object-contain' : 'size-full object-cover'}
+                                        />
+                                    ) : (
+                                        <img
+                                            src={previewUrl}
+                                            alt="Pratinjau Media"
+                                            className={isPopupOnly ? 'max-h-[420px] w-auto object-contain' : 'size-full object-cover'}
+                                            onError={(e) => {
+                                                (e.target as HTMLElement).style.display = 'none';
+                                            }}
+                                        />
+                                    )}
+                                </div>
+                                <div className="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
+                                    <Badge className="bg-black/75 backdrop-blur-md text-white text-[10px] border-none font-medium px-2 py-0.5">
+                                        {isMediaVideo
+                                            ? 'Video (Looping)'
+                                            : isGifUrl(previewUrl)
+                                                ? 'GIF Animasi'
+                                                : data.image instanceof File
+                                                    ? 'File Baru'
+                                                    : 'Media Terpasang'}
+                                    </Badge>
+                                </div>
+                                {data.image instanceof File && (
+                                    <div className="px-3 py-2 bg-background/90 border-t flex items-center justify-between text-xs">
+                                        <span className="truncate max-w-[280px] font-medium text-foreground">
+                                            {data.image.name}
+                                        </span>
+                                        <span className="text-muted-foreground font-mono text-[11px]">
+                                            {(data.image.size / (1024 * 1024)).toFixed(2)} MB
+                                        </span>
+                                    </div>
+                                )}
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            fileInputRef.current?.click();
+                                        }}
+                                        className="bg-white/90 text-foreground hover:bg-white cursor-pointer"
+                                    >
+                                        <Upload className="size-4 mr-1.5" />
+                                        <span>Ganti File</span>
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleRemoveOrResetImage();
+                                        }}
+                                        className="cursor-pointer"
+                                    >
+                                        <Trash2 className="size-4 mr-1.5" />
+                                        <span>{isEdit ? 'Reset Semula' : 'Hapus Media'}</span>
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="pt-4 border-t space-y-2">
+                        <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                            <LinkIcon className="size-3.5 text-primary" />
+                            <span>Tautan Tujuan Utama (Link URL)</span>
+                        </label>
+                        <Input
+                            type="text"
+                            placeholder="/products?tag=special-offers atau /products?discount=1"
+                            value={data.button_link}
+                            onChange={(e) => setData('button_link', e.target.value)}
+                            className="text-xs font-mono"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                            Halaman tujuan ketika pengunjung mengklik popup, gambar slider, atau tombol utama banner.
+                        </p>
+                        {errors.button_link && <p className="text-xs text-destructive">{errors.button_link}</p>}
+                    </div>
                 </CardContent>
             </Card>
 
-            {/* 2. Bilingual Content Tabs (Not needed for Popup-only: image + link only) */}
-            {!isPopupOnly && (
+            {/* BAGIAN 3: KONTEN TEKS & TOMBOL (Hanya muncul bila Banner atau Slider dicentang) */}
+            {showsContentSection && (
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-base flex items-center gap-2">
-                            <SlidersHorizontal className="size-4 text-primary" />
-                            <span>Konten Promosi (Teks Dwibahasa)</span>
-                        </CardTitle>
-                        <CardDescription>
-                            Isi subtitle (label badge opsional), judul utama, dan deskripsi dalam Bahasa Indonesia &amp; Inggris.
-                        </CardDescription>
+                        <div className="flex items-center gap-2.5">
+                            <span className="size-6 rounded-full bg-[#4A070B] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                                3
+                            </span>
+                            <div>
+                                <CardTitle className="text-base flex items-center gap-2">
+                                    <SlidersHorizontal className="size-4 text-primary" />
+                                    <span>Konten Teks &amp; Label Tombol ({data.is_banner && data.is_slider ? 'Banner & Slider' : data.is_banner ? 'Banner' : 'Slider'})</span>
+                                </CardTitle>
+                                <CardDescription>
+                                    Isi judul, deskripsi, dan label tombol dwibahasa untuk tampilan Banner atau Hero Slider.
+                                </CardDescription>
+                            </div>
+                        </div>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-6">
                         <Tabs defaultValue="id" className="w-full">
                             <TabsList className="grid w-full grid-cols-2 max-w-xs mb-4">
                                 <TabsTrigger value="id">Bahasa Indonesia</TabsTrigger>
@@ -512,19 +570,21 @@ export default function BannerForm({
 
                             {/* Indonesian Fields */}
                             <TabsContent value="id" className="space-y-4">
-                                <div className="space-y-2">
-                                    <label className="text-xs font-medium text-foreground">
-                                        Subtitle / Label Badge (ID)
-                                    </label>
-                                    <Input
-                                        type="text"
-                                        placeholder="Contoh: Penawaran Eksklusif"
-                                        value={data.subtitle}
-                                        onChange={(e) => setData('subtitle', e.target.value)}
-                                        className="text-xs"
-                                    />
-                                    {errors.subtitle && <p className="text-xs text-destructive">{errors.subtitle}</p>}
-                                </div>
+                                {data.is_banner && (
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-medium text-foreground">
+                                            Subtitle / Label Badge Banner (ID)
+                                        </label>
+                                        <Input
+                                            type="text"
+                                            placeholder="Contoh: Penawaran Eksklusif"
+                                            value={data.subtitle}
+                                            onChange={(e) => setData('subtitle', e.target.value)}
+                                            className="text-xs"
+                                        />
+                                        {errors.subtitle && <p className="text-xs text-destructive">{errors.subtitle}</p>}
+                                    </div>
+                                )}
 
                                 <div className="space-y-2">
                                     <label className="text-xs font-medium text-foreground">
@@ -532,11 +592,11 @@ export default function BannerForm({
                                     </label>
                                     <Input
                                         type="text"
-                                        placeholder="Contoh: Enchanted Holiday / Promo Spesial Hari Ini"
+                                        placeholder="Contoh: Promo Spesial Hari Ini!"
                                         value={data.title}
                                         onChange={(e) => setData('title', e.target.value)}
                                         className="text-xs"
-                                        required={!isPopupOnly}
+                                        required
                                     />
                                     {errors.title && <p className="text-xs text-destructive">{errors.title}</p>}
                                 </div>
@@ -558,18 +618,20 @@ export default function BannerForm({
 
                             {/* English Fields */}
                             <TabsContent value="en" className="space-y-4">
-                                <div className="space-y-2">
-                                    <label className="text-xs font-medium text-foreground">
-                                        Subtitle / Badge Label (EN)
-                                    </label>
-                                    <Input
-                                        type="text"
-                                        placeholder="e.g. Exclusive Offer"
-                                        value={data.subtitle_en}
-                                        onChange={(e) => setData('subtitle_en', e.target.value)}
-                                        className="text-xs"
-                                    />
-                                </div>
+                                {data.is_banner && (
+                                    <div className="space-y-2">
+                                        <label className="text-xs font-medium text-foreground">
+                                            Subtitle / Banner Badge (EN)
+                                        </label>
+                                        <Input
+                                            type="text"
+                                            placeholder="e.g. Exclusive Offer"
+                                            value={data.subtitle_en}
+                                            onChange={(e) => setData('subtitle_en', e.target.value)}
+                                            className="text-xs"
+                                        />
+                                    </div>
+                                )}
 
                                 <div className="space-y-2">
                                     <label className="text-xs font-medium text-foreground">
@@ -598,40 +660,8 @@ export default function BannerForm({
                                 </div>
                             </TabsContent>
                         </Tabs>
-                    </CardContent>
-                </Card>
-            )}
 
-            {/* 3. Action Buttons & Links */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <LinkIcon className="size-4 text-primary" />
-                        <span>{isPopupOnly ? 'Tautan & Status Popup' : 'Arahan Tombol, Tautan & Status'}</span>
-                    </CardTitle>
-                    <CardDescription>
-                        {isPopupOnly
-                            ? 'Popup hanya menampilkan gambar penuh dengan 1 tautan tujuan ketika gambar diklik.'
-                            : 'Atur tautan tujuan saat slider/banner/popup diklik, serta teks tombol untuk Banner.'}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                        <label className="text-xs font-medium text-foreground">
-                            Tautan Tujuan Utama (Link URL)
-                        </label>
-                        <Input
-                            type="text"
-                            placeholder="/products?tag=special-offers atau /products?discount=1"
-                            value={data.button_link}
-                            onChange={(e) => setData('button_link', e.target.value)}
-                            className="text-xs font-mono"
-                        />
-                        {errors.button_link && <p className="text-xs text-destructive">{errors.button_link}</p>}
-                    </div>
-
-                    {!isPopupOnly && (
-                        <>
+                        <div className="pt-4 border-t space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <label className="text-xs font-medium text-foreground">
@@ -659,66 +689,55 @@ export default function BannerForm({
                                 </div>
                             </div>
 
-                            <div className="pt-2 border-t">
-                                <p className="text-xs font-medium text-muted-foreground mb-3">
-                                    Tombol Sekunder (Opsional, tampil pada Banner):
-                                </p>
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-foreground">
-                                            Teks Sekunder (ID)
-                                        </label>
-                                        <Input
-                                            type="text"
-                                            placeholder="Cek Keranjang"
-                                            value={data.secondary_button_text}
-                                            onChange={(e) => setData('secondary_button_text', e.target.value)}
-                                            className="text-xs"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-foreground">
-                                            Teks Sekunder (EN)
-                                        </label>
-                                        <Input
-                                            type="text"
-                                            placeholder="View Cart"
-                                            value={data.secondary_button_text_en}
-                                            onChange={(e) => setData('secondary_button_text_en', e.target.value)}
-                                            className="text-xs"
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-foreground">
-                                            Arahan Tautan Sekunder
-                                        </label>
-                                        <Input
-                                            type="text"
-                                            placeholder="/cart"
-                                            value={data.secondary_button_link}
-                                            onChange={(e) => setData('secondary_button_link', e.target.value)}
-                                            className="text-xs font-mono"
-                                        />
+                            {data.is_banner && (
+                                <div className="pt-3 border-t">
+                                    <p className="text-xs font-medium text-muted-foreground mb-3">
+                                        Tombol Sekunder Banner (Opsional):
+                                    </p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                        <div className="space-y-2">
+                                            <label className="text-xs font-medium text-foreground">
+                                                Teks Sekunder (ID)
+                                            </label>
+                                            <Input
+                                                type="text"
+                                                placeholder="Cek Keranjang"
+                                                value={data.secondary_button_text}
+                                                onChange={(e) => setData('secondary_button_text', e.target.value)}
+                                                className="text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-xs font-medium text-foreground">
+                                                Teks Sekunder (EN)
+                                            </label>
+                                            <Input
+                                                type="text"
+                                                placeholder="View Cart"
+                                                value={data.secondary_button_text_en}
+                                                onChange={(e) => setData('secondary_button_text_en', e.target.value)}
+                                                className="text-xs"
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-xs font-medium text-foreground">
+                                                Arahan Tautan Sekunder
+                                            </label>
+                                            <Input
+                                                type="text"
+                                                placeholder="/cart"
+                                                value={data.secondary_button_link}
+                                                onChange={(e) => setData('secondary_button_link', e.target.value)}
+                                                className="text-xs font-mono"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        </>
-                    )}
-
-                    <div className="pt-2 border-t flex items-center gap-2">
-                        <input
-                            id="is_active"
-                            type="checkbox"
-                            checked={data.is_active}
-                            onChange={(e) => setData('is_active', e.target.checked)}
-                            className="size-4 rounded border-border text-primary focus:ring-primary"
-                        />
-                        <label htmlFor="is_active" className="text-xs font-medium text-foreground cursor-pointer">
-                            Aktifkan promosi ini di halaman beranda
-                        </label>
-                    </div>
-                </CardContent>
-            </Card>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
         </form>
     );
 }
