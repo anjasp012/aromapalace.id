@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Banner;
+use App\Support\CatalogCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -13,13 +14,17 @@ use Inertia\Response;
 
 class BannerController extends Controller
 {
+    /**
+     * Display the unified Banner, Slider & Popup management page.
+     */
     public function index(Request $request): Response
     {
         $search = $request->string('search')->trim()->value();
+        $type = $request->string('type')->trim()->value() ?: 'all';
 
         $bannersQuery = Banner::query()
-            ->when($search, function ($query, $search) {
-                $query->where(function ($q) use ($search) {
+            ->when($search, function ($query, string $search): void {
+                $query->where(function ($q) use ($search): void {
                     $q->where('title', 'like', "%{$search}%")
                         ->orWhere('title_en', 'like', "%{$search}%")
                         ->orWhere('subtitle', 'like', "%{$search}%")
@@ -29,192 +34,147 @@ class BannerController extends Controller
                         ->orWhere('button_link', 'like', "%{$search}%");
                 });
             })
-            ->latest('id');
+            ->when($type === 'banner', fn ($q) => $q->where('is_banner', true))
+            ->when($type === 'slider', fn ($q) => $q->where('is_slider', true))
+            ->when($type === 'popup', fn ($q) => $q->where('is_popup', true))
+            ->ordered();
 
-        $banners = $bannersQuery->paginate(15)->withQueryString();
+        $banners = $bannersQuery->paginate(50)->withQueryString();
 
         $metrics = [
-            'total_banners' => Banner::count(),
-            'active_banners' => Banner::where('is_active', true)->count(),
+            'total_items' => Banner::count(),
+            'active_items' => Banner::where('is_active', true)->count(),
+            'banner_count' => Banner::forBanner()->count(),
+            'slider_count' => Banner::forSlider()->count(),
+            'popup_count' => Banner::forPopup()->count(),
         ];
 
         return Inertia::render('admin/banners/index', [
             'banners' => $banners,
             'filters' => [
                 'search' => $search,
+                'type' => in_array($type, ['all', 'banner', 'slider', 'popup'], true) ? $type : 'all',
             ],
             'metrics' => $metrics,
         ]);
     }
 
-    public function create(): Response|RedirectResponse
+    /**
+     * Show the create form for a unified Banner / Slider / Popup item.
+     */
+    public function create(): Response
     {
-        $existing = Banner::first();
-        if ($existing) {
-            return redirect()->route('admin.banners.edit', $existing)
-                ->with('info', 'Hanya diperbolehkan memiliki 1 banner promosi. Anda telah diarahkan ke halaman edit banner.');
-        }
+        $existingBanner = Banner::forBanner()->first(['id', 'title']);
 
-        return Inertia::render('admin/banners/create');
+        return Inertia::render('admin/banners/create', [
+            'existingBannerItem' => $existingBanner ? [
+                'id' => $existingBanner->id,
+                'title' => $existingBanner->title,
+            ] : null,
+        ]);
     }
 
+    /**
+     * Store a new unified Banner / Slider / Popup item.
+     */
     public function store(Request $request): RedirectResponse
     {
-        if (Banner::count() >= 1) {
-            return redirect()->route('admin.banners.index')
-                ->with('error', 'Hanya diperbolehkan memiliki maksimal 1 banner promosi. Silakan edit banner yang sudah ada.');
+        $uploadError = $this->checkUploadedFileError($request);
+        if ($uploadError !== null) {
+            return back()->withErrors(['image' => $uploadError])->withInput();
         }
 
-        $file = $request->file('image');
-        if ($file instanceof UploadedFile && ! $file->isValid() && $file->getError() !== UPLOAD_ERR_NO_FILE) {
-            $errorMsg = match ($file->getError()) {
-                UPLOAD_ERR_INI_SIZE => 'Ukuran berkas terlalu besar (maksimal 10MB untuk foto, 50MB untuk video). Silakan pilih berkas yang lebih kecil atau lakukan kompresi terlebih dahulu.',
-                UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas melebihi batas maksimal yang diizinkan.',
-                UPLOAD_ERR_PARTIAL => 'Berkas hanya terunggah sebagian. Silakan coba unggah kembali.',
-                default => 'Gagal mengunggah berkas media. Silakan coba beberapa saat lagi.',
-            };
+        $validated = $this->validateBannerPayload($request);
 
-            return back()->withErrors(['image' => $errorMsg])->withInput();
+        $isBanner = $request->boolean('is_banner', false);
+        $isSlider = $request->boolean('is_slider', false);
+        $isPopup = $request->boolean('is_popup', false);
+
+        if ($placementError = $this->validatePlacements($isBanner, $isSlider, $isPopup)) {
+            return back()->withErrors(['is_banner' => $placementError])->withInput();
         }
 
-        $validated = $request->validate([
-            'subtitle' => ['nullable', 'string', 'max:255'],
-            'subtitle_en' => ['nullable', 'string', 'max:255'],
-            'title' => ['required', 'string', 'max:255'],
-            'title_en' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'description_en' => ['nullable', 'string', 'max:1000'],
-            'image' => ['nullable'],
-            'button_text' => ['nullable', 'string', 'max:100'],
-            'button_text_en' => ['nullable', 'string', 'max:100'],
-            'button_link' => ['nullable', 'string', 'max:255'],
-            'secondary_button_text' => ['nullable', 'string', 'max:100'],
-            'secondary_button_text_en' => ['nullable', 'string', 'max:100'],
-            'secondary_button_link' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
-
-        $image = null;
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $mime = $file->getMimeType() ?? '';
-            $ext = strtolower($file->getClientOriginalExtension());
-            $isVideo = str_starts_with($mime, 'video/') || in_array($ext, ['mp4', 'webm', 'ogg', 'mov', 'm4v']);
-            $maxKb = $isVideo ? 51200 : 10240;
-            $maxLabel = $isVideo ? '50MB' : '10MB';
-            $typeLabel = $isVideo ? 'video' : 'foto';
-
-            $request->validate([
-                'image' => [
-                    'file',
-                    'mimes:jpeg,png,jpg,webp,gif,svg,avif,mp4,webm,ogg,mov,m4v',
-                    "max:{$maxKb}",
-                ],
-            ], [
-                'image.file' => 'Banner media harus berupa berkas yang valid.',
-                'image.mimes' => 'Format file media harus berupa Foto/GIF (JPG, PNG, WEBP, GIF, SVG) atau Video (MP4, WebM, OGG, MOV).',
-                'image.max' => "Ukuran berkas {$typeLabel} maksimal {$maxLabel}.",
-            ]);
-
-            if ($file instanceof UploadedFile && $file->isValid()) {
-                $path = $file->store('banners', 'public');
-                $image = Storage::url($path);
-            }
-        } elseif (! empty($validated['image']) && is_string($validated['image'])) {
-            $image = trim($validated['image']);
+        $image = $this->resolveMediaUrl($request, $validated['image'] ?? null);
+        if ($image instanceof RedirectResponse) {
+            return $image;
         }
 
         if (empty($image)) {
-            return back()->withErrors(['image' => 'Banner media (gambar, animasi GIF, atau video) wajib diunggah.'])->withInput();
+            return back()->withErrors(['image' => 'Media promosi (gambar, animasi GIF, atau video) wajib diunggah.'])->withInput();
         }
 
-        $validated['image'] = $image;
-        $validated['button_text'] = ! empty($validated['button_text']) ? trim($validated['button_text']) : 'Belanja Promo';
-        $validated['button_link'] = ! empty($validated['button_link']) ? trim($validated['button_link']) : '/products?discount=1';
-        $validated['is_active'] = $request->boolean('is_active', true);
+        $nextOrder = ((int) Banner::max('sort_order')) + 1;
 
-        $banner = Banner::create($validated);
+        $banner = Banner::create([
+            'subtitle' => $validated['subtitle'] ?? null,
+            'subtitle_en' => $validated['subtitle_en'] ?? null,
+            'title' => $validated['title'],
+            'title_en' => $validated['title_en'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'description_en' => $validated['description_en'] ?? null,
+            'image' => $image,
+            'button_text' => ! empty($validated['button_text']) ? trim($validated['button_text']) : null,
+            'button_text_en' => ! empty($validated['button_text_en']) ? trim($validated['button_text_en']) : null,
+            'button_link' => ! empty($validated['button_link']) ? trim($validated['button_link']) : '/products',
+            'secondary_button_text' => ! empty($validated['secondary_button_text']) ? trim($validated['secondary_button_text']) : null,
+            'secondary_button_text_en' => ! empty($validated['secondary_button_text_en']) ? trim($validated['secondary_button_text_en']) : null,
+            'secondary_button_link' => ! empty($validated['secondary_button_link']) ? trim($validated['secondary_button_link']) : null,
+            'is_active' => $request->boolean('is_active', true),
+            'is_banner' => $isBanner,
+            'is_slider' => $isSlider,
+            'is_popup' => $isPopup,
+            'sort_order' => $nextOrder,
+        ]);
 
         return redirect()->route('admin.banners.index')
-            ->with('success', "Banner '{$banner->title}' berhasil ditambahkan.");
+            ->with('success', "Promosi '{$banner->title}' berhasil ditambahkan.");
     }
 
+    /**
+     * Show the edit form for an existing Banner / Slider / Popup item.
+     */
     public function edit(Banner $banner): Response
     {
+        $otherBanner = Banner::forBanner()
+            ->where('id', '!=', $banner->id)
+            ->first(['id', 'title']);
+
         return Inertia::render('admin/banners/edit', [
             'banner' => $banner,
+            'existingBannerItem' => $otherBanner ? [
+                'id' => $otherBanner->id,
+                'title' => $otherBanner->title,
+            ] : null,
         ]);
     }
 
+    /**
+     * Update an existing Banner / Slider / Popup item.
+     */
     public function update(Request $request, Banner $banner): RedirectResponse
     {
-        $file = $request->file('image');
-        if ($file instanceof UploadedFile && ! $file->isValid() && $file->getError() !== UPLOAD_ERR_NO_FILE) {
-            $errorMsg = match ($file->getError()) {
-                UPLOAD_ERR_INI_SIZE => 'Ukuran berkas terlalu besar (maksimal 10MB untuk foto, 50MB untuk video). Silakan pilih berkas yang lebih kecil atau lakukan kompresi terlebih dahulu.',
-                UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas melebihi batas maksimal yang diizinkan.',
-                UPLOAD_ERR_PARTIAL => 'Berkas hanya terunggah sebagian. Silakan coba unggah kembali.',
-                default => 'Gagal mengunggah berkas media. Silakan coba beberapa saat lagi.',
-            };
-
-            return back()->withErrors(['image' => $errorMsg])->withInput();
+        $uploadError = $this->checkUploadedFileError($request);
+        if ($uploadError !== null) {
+            return back()->withErrors(['image' => $uploadError])->withInput();
         }
 
-        $validated = $request->validate([
-            'subtitle' => ['nullable', 'string', 'max:255'],
-            'subtitle_en' => ['nullable', 'string', 'max:255'],
-            'title' => ['required', 'string', 'max:255'],
-            'title_en' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'description_en' => ['nullable', 'string', 'max:1000'],
-            'image' => ['nullable'],
-            'button_text' => ['nullable', 'string', 'max:100'],
-            'button_text_en' => ['nullable', 'string', 'max:100'],
-            'button_link' => ['nullable', 'string', 'max:255'],
-            'secondary_button_text' => ['nullable', 'string', 'max:100'],
-            'secondary_button_text_en' => ['nullable', 'string', 'max:100'],
-            'secondary_button_link' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $this->validateBannerPayload($request);
 
-        $image = $banner->image;
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $mime = $file->getMimeType() ?? '';
-            $ext = strtolower($file->getClientOriginalExtension());
-            $isVideo = str_starts_with($mime, 'video/') || in_array($ext, ['mp4', 'webm', 'ogg', 'mov', 'm4v']);
-            $maxKb = $isVideo ? 51200 : 10240;
-            $maxLabel = $isVideo ? '50MB' : '10MB';
-            $typeLabel = $isVideo ? 'video' : 'foto';
+        $isBanner = $request->boolean('is_banner', false);
+        $isSlider = $request->boolean('is_slider', false);
+        $isPopup = $request->boolean('is_popup', false);
 
-            $request->validate([
-                'image' => [
-                    'file',
-                    'mimes:jpeg,png,jpg,webp,gif,svg,avif,mp4,webm,ogg,mov,m4v',
-                    "max:{$maxKb}",
-                ],
-            ], [
-                'image.file' => 'Banner media harus berupa berkas yang valid.',
-                'image.mimes' => 'Format file media harus berupa Foto/GIF (JPG, PNG, WEBP, GIF, SVG) atau Video (MP4, WebM, OGG, MOV).',
-                'image.max' => "Ukuran berkas {$typeLabel} maksimal {$maxLabel}.",
-            ]);
+        if ($placementError = $this->validatePlacements($isBanner, $isSlider, $isPopup, $banner->id)) {
+            return back()->withErrors(['is_banner' => $placementError])->withInput();
+        }
 
-            $file = $request->file('image');
-            if ($file instanceof UploadedFile && $file->isValid()) {
-                if (! empty($banner->image) && str_contains($banner->image, '/storage/banners/')) {
-                    $storagePath = str_replace('/storage/', '', $banner->image);
-                    Storage::disk('public')->delete($storagePath);
-                }
-
-                $path = $file->store('banners', 'public');
-                $image = Storage::url($path);
-            }
-        } elseif ($request->filled('image') && is_string($request->input('image'))) {
-            $image = trim($request->input('image'));
+        $image = $this->resolveMediaUrl($request, $validated['image'] ?? null, $banner->image);
+        if ($image instanceof RedirectResponse) {
+            return $image;
         }
 
         if (empty($image)) {
-            return back()->withErrors(['image' => 'Banner media (gambar, animasi GIF, atau video) wajib diunggah.'])->withInput();
+            return back()->withErrors(['image' => 'Media promosi (gambar, animasi GIF, atau video) wajib diunggah.'])->withInput();
         }
 
         $banner->update([
@@ -225,40 +185,197 @@ class BannerController extends Controller
             'description' => $validated['description'] ?? null,
             'description_en' => $validated['description_en'] ?? null,
             'image' => $image,
-            'button_text' => ! empty($validated['button_text']) ? trim($validated['button_text']) : 'Belanja Promo',
-            'button_text_en' => ! empty($validated['button_text_en']) ? trim($validated['button_text_en']) : 'Shop Promo',
-            'button_link' => ! empty($validated['button_link']) ? trim($validated['button_link']) : '/products?discount=1',
-            'secondary_button_text' => $validated['secondary_button_text'] ?? null,
-            'secondary_button_text_en' => $validated['secondary_button_text_en'] ?? null,
-            'secondary_button_link' => $validated['secondary_button_link'] ?? null,
+            'button_text' => ! empty($validated['button_text']) ? trim($validated['button_text']) : null,
+            'button_text_en' => ! empty($validated['button_text_en']) ? trim($validated['button_text_en']) : null,
+            'button_link' => ! empty($validated['button_link']) ? trim($validated['button_link']) : '/products',
+            'secondary_button_text' => ! empty($validated['secondary_button_text']) ? trim($validated['secondary_button_text']) : null,
+            'secondary_button_text_en' => ! empty($validated['secondary_button_text_en']) ? trim($validated['secondary_button_text_en']) : null,
+            'secondary_button_link' => ! empty($validated['secondary_button_link']) ? trim($validated['secondary_button_link']) : null,
             'is_active' => $request->boolean('is_active', true),
+            'is_banner' => $isBanner,
+            'is_slider' => $isSlider,
+            'is_popup' => $isPopup,
         ]);
 
         return redirect()->route('admin.banners.index')
-            ->with('success', "Banner '{$banner->title}' berhasil diperbarui.");
+            ->with('success', "Promosi '{$banner->title}' berhasil diperbarui.");
     }
 
+    /**
+     * Toggle active status of a promotional item.
+     */
     public function toggleActive(Banner $banner): RedirectResponse
     {
-        $banner->update(['is_active' => ! empty($banner->is_active) ? false : true]);
+        $banner->update(['is_active' => ! $banner->is_active]);
 
         $statusText = $banner->is_active ? 'diaktifkan' : 'dinonaktifkan';
 
-        return back()->with('success', "Banner '{$banner->title}' berhasil {$statusText}.");
+        return back()->with('success', "Promosi '{$banner->title}' berhasil {$statusText}.");
     }
 
+    /**
+     * Reorder promotional items by updating sort_order.
+     */
+    public function reorder(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'items' => ['required', 'array'],
+            'items.*.id' => ['required', 'integer', 'exists:banners,id'],
+            'items.*.sort_order' => ['required', 'integer'],
+        ]);
+
+        foreach ($validated['items'] as $item) {
+            Banner::where('id', $item['id'])->update(['sort_order' => $item['sort_order']]);
+        }
+
+        CatalogCache::flush();
+
+        return back()->with('success', 'Urutan banner & slider berhasil disimpan.');
+    }
+
+    /**
+     * Delete a promotional item and remove local storage media if applicable.
+     */
     public function destroy(Banner $banner): RedirectResponse
     {
         $title = $banner->title;
 
-        if (! empty($banner->image) && str_contains($banner->image, '/storage/banners/')) {
-            $storagePath = str_replace('/storage/', '', $banner->image);
-            Storage::disk('public')->delete($storagePath);
-        }
+        $this->deleteLocalMedia($banner->image);
 
         $banner->delete();
 
         return redirect()->route('admin.banners.index')
-            ->with('success', "Banner '{$title}' berhasil dihapus.");
+            ->with('success', "Promosi '{$title}' berhasil dihapus.");
+    }
+
+    /**
+     * Validate core promotional fields.
+     *
+     * @return array<string, mixed>
+     */
+    protected function validateBannerPayload(Request $request): array
+    {
+        return $request->validate([
+            'subtitle' => ['nullable', 'string', 'max:255'],
+            'subtitle_en' => ['nullable', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:255'],
+            'title_en' => ['nullable', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'description_en' => ['nullable', 'string', 'max:1000'],
+            'image' => ['nullable'],
+            'button_text' => ['nullable', 'string', 'max:100'],
+            'button_text_en' => ['nullable', 'string', 'max:100'],
+            'button_link' => ['nullable', 'string', 'max:255'],
+            'secondary_button_text' => ['nullable', 'string', 'max:100'],
+            'secondary_button_text_en' => ['nullable', 'string', 'max:100'],
+            'secondary_button_link' => ['nullable', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
+            'is_banner' => ['nullable', 'boolean'],
+            'is_slider' => ['nullable', 'boolean'],
+            'is_popup' => ['nullable', 'boolean'],
+        ]);
+    }
+
+    /**
+     * Ensure at least one placement checkbox is chosen and max 1 Banner is enforced.
+     */
+    protected function validatePlacements(
+        bool $isBanner,
+        bool $isSlider,
+        bool $isPopup,
+        ?int $ignoreId = null
+    ): ?string {
+        if (! $isBanner && ! $isSlider && ! $isPopup) {
+            return 'Pilih minimal satu penempatan tampilan (Banner, Slider, atau Popup).';
+        }
+
+        if ($isBanner) {
+            $alreadyExists = Banner::forBanner()
+                ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists();
+
+            if ($alreadyExists) {
+                return 'Hanya diperbolehkan memiliki maksimal 1 item dengan penempatan Banner. Silakan edit item Banner yang sudah ada atau hapus centang Banner pada item lain.';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Check PHP upload errors before validation.
+     */
+    protected function checkUploadedFileError(Request $request): ?string
+    {
+        $file = $request->file('image');
+        if ($file instanceof UploadedFile && ! $file->isValid() && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+            return match ($file->getError()) {
+                UPLOAD_ERR_INI_SIZE => 'Ukuran berkas terlalu besar (maksimal 10MB untuk foto, 50MB untuk video). Silakan pilih berkas yang lebih kecil atau lakukan kompresi terlebih dahulu.',
+                UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas melebihi batas maksimal yang diizinkan.',
+                UPLOAD_ERR_PARTIAL => 'Berkas hanya terunggah sebagian. Silakan coba unggah kembali.',
+                default => 'Gagal mengunggah berkas media. Silakan coba beberapa saat lagi.',
+            };
+        }
+
+        return null;
+    }
+
+    /**
+     * Validate and store uploaded media or reuse string path.
+     */
+    protected function resolveMediaUrl(
+        Request $request,
+        mixed $rawImageInput,
+        ?string $existingImage = null
+    ): string|RedirectResponse|null {
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $mime = $file->getMimeType() ?? '';
+            $ext = strtolower($file->getClientOriginalExtension());
+            $isVideo = str_starts_with($mime, 'video/') || in_array($ext, ['mp4', 'webm', 'ogg', 'mov', 'm4v'], true);
+            $maxKb = $isVideo ? 51200 : 10240;
+            $maxLabel = $isVideo ? '50MB' : '10MB';
+            $typeLabel = $isVideo ? 'video' : 'foto';
+
+            $request->validate([
+                'image' => [
+                    'file',
+                    'mimes:jpeg,png,jpg,webp,gif,svg,avif,mp4,webm,ogg,mov,m4v',
+                    "max:{$maxKb}",
+                ],
+            ], [
+                'image.file' => 'Media promosi harus berupa berkas yang valid.',
+                'image.mimes' => 'Format file media harus berupa Foto/GIF (JPG, PNG, WEBP, GIF, SVG) atau Video (MP4, WebM, OGG, MOV).',
+                'image.max' => "Ukuran berkas {$typeLabel} maksimal {$maxLabel}.",
+            ]);
+
+            if ($file instanceof UploadedFile && $file->isValid()) {
+                $this->deleteLocalMedia($existingImage);
+                $path = $file->store('banners', 'public');
+
+                return Storage::url($path);
+            }
+        }
+
+        if (is_string($rawImageInput) && trim($rawImageInput) !== '') {
+            return trim($rawImageInput);
+        }
+
+        return $existingImage;
+    }
+
+    /**
+     * Delete previously stored banner or legacy slider-promo media file.
+     */
+    protected function deleteLocalMedia(?string $url): void
+    {
+        if (empty($url)) {
+            return;
+        }
+
+        if (str_contains($url, '/storage/banners/') || str_contains($url, '/storage/slider-promos/')) {
+            $storagePath = str_replace('/storage/', '', $url);
+            Storage::disk('public')->delete($storagePath);
+        }
     }
 }

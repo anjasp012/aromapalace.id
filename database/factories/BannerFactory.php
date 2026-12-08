@@ -32,6 +32,10 @@ class BannerFactory extends Factory
             'secondary_button_text_en' => 'View Cart',
             'secondary_button_link' => '/cart',
             'is_active' => true,
+            'is_banner' => false,
+            'is_slider' => true,
+            'is_popup' => false,
+            'sort_order' => 0,
         ];
     }
 }

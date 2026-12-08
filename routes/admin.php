@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CustomerCareController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\OrderController;
@@ -12,7 +13,6 @@ use App\Http\Controllers\Admin\PaymentMethodController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\ShippingServiceController;
-use App\Http\Controllers\Admin\SliderPromoController;
 use App\Http\Controllers\Admin\StoreController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VoucherController;
@@ -112,23 +112,16 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::match(['put', 'patch', 'post'], '/manajemen-artikel/{article}', [ArticleController::class, 'update'])->name('articles.update');
     Route::delete('/manajemen-artikel/{article}', [ArticleController::class, 'destroy'])->name('articles.destroy');
 
-    // Slider Promo Management
-    Route::get('/manajemen-slider-promo', [SliderPromoController::class, 'index'])->name('slider-promos.index');
-    Route::post('/manajemen-slider-promo/reorder', [SliderPromoController::class, 'reorder'])->name('slider-promos.reorder');
-    Route::get('/manajemen-slider-promo/create', [SliderPromoController::class, 'create'])->name('slider-promos.create');
-    Route::post('/manajemen-slider-promo', [SliderPromoController::class, 'store'])->name('slider-promos.store');
-    Route::get('/manajemen-slider-promo/{slider_promo}/edit', [SliderPromoController::class, 'edit'])->name('slider-promos.edit');
-    Route::match(['put', 'patch', 'post'], '/manajemen-slider-promo/{slider_promo}', [SliderPromoController::class, 'update'])->name('slider-promos.update');
-    Route::delete('/manajemen-slider-promo/{slider_promo}', [SliderPromoController::class, 'destroy'])->name('slider-promos.destroy');
-
-    // Banner Promo Management
+    // Unified Banner, Slider & Popup Promo Management
     Route::get('/manajemen-banner', [BannerController::class, 'index'])->name('banners.index');
+    Route::post('/manajemen-banner/reorder', [BannerController::class, 'reorder'])->name('banners.reorder');
     Route::get('/manajemen-banner/create', [BannerController::class, 'create'])->name('banners.create');
     Route::post('/manajemen-banner', [BannerController::class, 'store'])->name('banners.store');
     Route::get('/manajemen-banner/{banner}/edit', [BannerController::class, 'edit'])->name('banners.edit');
     Route::patch('/manajemen-banner/{banner}/toggle-active', [BannerController::class, 'toggleActive'])->name('banners.toggle-active');
     Route::match(['put', 'patch', 'post'], '/manajemen-banner/{banner}', [BannerController::class, 'update'])->name('banners.update');
     Route::delete('/manajemen-banner/{banner}', [BannerController::class, 'destroy'])->name('banners.destroy');
+    Route::get('/manajemen-slider-promo', fn () => redirect()->route('admin.banners.index'))->name('slider-promos.index');
 
     // Payment Method Management
     Route::get('/manajemen-pembayaran', [PaymentMethodController::class, 'index'])->name('payment-methods.index');
@@ -173,6 +166,10 @@ Route::middleware(['auth', 'admin'])->group(function () {
     // Store Settings
     Route::get('/pengaturan', [SettingController::class, 'index'])->name('settings.index');
     Route::post('/pengaturan', [SettingController::class, 'update'])->name('settings.update');
+
+    // Customer Care & Help CMS
+    Route::get('/layanan-pelanggan', [CustomerCareController::class, 'index'])->name('customer-care.index');
+    Route::post('/layanan-pelanggan', [CustomerCareController::class, 'update'])->name('customer-care.update');
 
     // Convenient Aliases
     Route::get('/manajemen-pengiriman', fn () => redirect()->route('admin.shipping-services.index'));

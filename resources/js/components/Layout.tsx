@@ -152,6 +152,31 @@ interface SharedProps {
         youtube?: string;
         tiktok?: string;
     };
+    customer_care?: {
+        title_id?: string;
+        title_en?: string | null;
+        subtitle_id?: string;
+        subtitle_en?: string | null;
+        faqs?: Array<{
+            id?: number;
+            question_id: string;
+            answer_id: string;
+            question_en?: string | null;
+            answer_en?: string | null;
+        }>;
+        shipping_title_id?: string;
+        shipping_title_en?: string | null;
+        shipping_content_id?: string;
+        shipping_content_en?: string | null;
+        returns_title_id?: string;
+        returns_title_en?: string | null;
+        returns_content_id?: string;
+        returns_content_en?: string | null;
+        terms_title_id?: string;
+        terms_title_en?: string | null;
+        terms_content_id?: string;
+        terms_content_en?: string | null;
+    } | null;
     [key: string]: unknown;
 }
 
@@ -1890,81 +1915,126 @@ export default function Layout({ children, showFooter = true, showBottomNav, dis
             </Dialog>
 
             {/* POPUP 3: CUSTOMER SERVICE & POLICIES MODAL (shadcn Dialog + Tabs + Accordion) */}
-            <Dialog open={infoModalOpen} onOpenChange={setInfoModalOpen}>
-                <DialogContent className="w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] sm:w-full sm:max-w-xl p-5 sm:p-6 rounded-2xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <DialogTitle className="text-lg font-bold">
-                            {isEn ? 'Customer Service & Help' : 'Layanan Pelanggan & Bantuan'}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs">
-                            {isEn
-                                ? 'Comprehensive information regarding orders, delivery, and guarantees for our fine fragrances.'
-                                : 'Informasi lengkap seputar pembelian, pengiriman, dan garansi wewangian kami.'}
-                        </DialogDescription>
-                    </DialogHeader>
+            {(() => {
+                const cc = props?.customer_care;
+                const ccTitle = isEn
+                    ? (cc?.title_en || cc?.title_id || 'Customer Service & Help')
+                    : (cc?.title_id || 'Layanan Pelanggan & Bantuan');
+                const ccSubtitle = isEn
+                    ? (cc?.subtitle_en || cc?.subtitle_id || 'Comprehensive information regarding orders, delivery, and guarantees for our fine fragrances.')
+                    : (cc?.subtitle_id || 'Informasi lengkap seputar pembelian, pengiriman, dan garansi wewangian kami.');
 
-                    <Tabs value={infoActiveTab} onValueChange={setInfoActiveTab} className="mt-2">
-                        <TabsList className="grid grid-cols-4 w-full">
-                            <TabsTrigger value="faq" className="text-xs">FAQ</TabsTrigger>
-                            <TabsTrigger value="shipping" className="text-xs">{isEn ? 'Shipping' : 'Pengiriman'}</TabsTrigger>
-                            <TabsTrigger value="returns" className="text-xs">{isEn ? 'Warranty' : 'Garansi'}</TabsTrigger>
-                            <TabsTrigger value="terms" className="text-xs">{isEn ? 'Terms' : 'Ketentuan'}</TabsTrigger>
-                        </TabsList>
+                const ccFaqs = Array.isArray(cc?.faqs)
+                    ? cc.faqs
+                    : [
+                        {
+                            question_id: 'Berapa lama daya tahan Extrait de Parfum?',
+                            answer_id: 'Konsentrasi Extrait de Parfum kami berkisar antara 28% hingga 35%, mampu bertahan 12-16 jam pada kulit dan beberapa hari pada pakaian.',
+                            question_en: 'How long does Extrait de Parfum last?',
+                            answer_en: 'Our Extrait de Parfum concentration ranges between 28% and 35%, delivering 12–16 hours of longevity on skin and several days on clothing.',
+                        },
+                        {
+                            question_id: 'Apakah seluruh produk dijamin asli?',
+                            answer_id: '100% dijamin original. Kami memiliki jaminan uang kembali bila produk terbukti tidak authentic.',
+                            question_en: 'Are all fragrances guaranteed authentic?',
+                            answer_en: '100% guaranteed authentic. We provide a full money-back guarantee should any bottle prove non-authentic.',
+                        },
+                        {
+                            question_id: 'Apakah tersedia tester / vial kit?',
+                            answer_id: 'Ya, kami menyediakan Discovery Set 5 x 5ml dengan voucher potongan untuk pembelian produk ukuran penuh.',
+                            question_en: 'Are discovery vials or tester sets available?',
+                            answer_en: 'Yes, we provide Discovery Sets of 5 x 5ml with voucher credits redeemable towards your full-sized bottle purchase.',
+                        },
+                    ];
 
-                        <TabsContent value="faq" className="mt-4">
-                            <Accordion type="single" collapsible defaultValue="faq-1">
-                                <AccordionItem value="faq-1">
-                                    <AccordionTrigger className="text-xs font-medium">
-                                        {isEn ? 'How long does Extrait de Parfum last?' : 'Berapa lama daya tahan Extrait de Parfum?'}
-                                    </AccordionTrigger>
-                                    <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                                        {isEn
-                                            ? 'Our Extrait de Parfum concentration ranges between 28% and 35%, delivering 12–16 hours of longevity on skin and several days on clothing.'
-                                            : 'Konsentrasi Extrait de Parfum kami berkisar antara 28% hingga 35%, mampu bertahan 12-16 jam pada kulit dan beberapa hari pada pakaian.'}
-                                    </AccordionContent>
-                                </AccordionItem>
-                                <AccordionItem value="faq-2">
-                                    <AccordionTrigger className="text-xs font-medium">
-                                        {isEn ? 'Are all fragrances guaranteed authentic?' : 'Apakah seluruh produk dijamin asli?'}
-                                    </AccordionTrigger>
-                                    <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                                        {isEn
-                                            ? '100% guaranteed authentic. We provide a full money-back guarantee should any bottle prove non-authentic.'
-                                            : '100% dijamin original. Kami memiliki jaminan uang kembali bila produk terbukti tidak authentic.'}
-                                    </AccordionContent>
-                                </AccordionItem>
-                                <AccordionItem value="faq-3">
-                                    <AccordionTrigger className="text-xs font-medium">
-                                        {isEn ? 'Are discovery vials or tester sets available?' : 'Apakah tersedia tester / vial kit?'}
-                                    </AccordionTrigger>
-                                    <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                                        {isEn
-                                            ? 'Yes, we provide Discovery Sets of 5 x 5ml with voucher credits redeemable towards your full-sized bottle purchase.'
-                                            : 'Ya, kami menyediakan Discovery Set 5 x 5ml dengan voucher potongan untuk pembelian produk ukuran penuh.'}
-                                    </AccordionContent>
-                                </AccordionItem>
-                            </Accordion>
-                        </TabsContent>
+                const renderParagraphs = (raw: string) =>
+                    raw
+                        .split(/\r?\n+/)
+                        .map((line) => line.trim())
+                        .filter(Boolean)
+                        .map((line, i) => <p key={i}>{line}</p>);
 
-                        <TabsContent value="shipping" className="mt-4 space-y-2.5 text-xs text-muted-foreground">
-                            <p className="font-semibold text-foreground">{isEn ? 'Shipping Policy:' : 'Kebijakan Pengiriman:'}</p>
-                            <p>{isEn ? 'Orders placed before 3:00 PM WIB are dispatched the same day using heavy protective packaging and sealed wooden crates.' : 'Pesanan sebelum pukul 15.00 WIB dikirim pada hari yang sama menggunakan bubble wrap tebal dan kotak kayu bersegel.'}</p>
-                            <p>{isEn ? 'Complimentary shipping applies to orders over Rp 500,000 to all cities across Indonesia.' : 'Gratis ongkos kirim berlaku untuk pesanan di atas Rp 500.000 ke seluruh kota di Indonesia.'}</p>
-                        </TabsContent>
+                const shippingTitle = isEn
+                    ? (cc?.shipping_title_en || cc?.shipping_title_id || 'Shipping Policy:')
+                    : (cc?.shipping_title_id || 'Kebijakan Pengiriman:');
+                const shippingContent = isEn
+                    ? (cc?.shipping_content_en || cc?.shipping_content_id || "Orders placed before 3:00 PM WIB are dispatched the same day using heavy protective packaging and sealed wooden crates.\nComplimentary shipping applies to orders over Rp 500,000 to all cities across Indonesia.")
+                    : (cc?.shipping_content_id || "Pesanan sebelum pukul 15.00 WIB dikirim pada hari yang sama menggunakan bubble wrap tebal dan kotak kayu bersegel.\nGratis ongkos kirim berlaku untuk pesanan di atas Rp 500.000 ke seluruh kota di Indonesia.");
 
-                        <TabsContent value="returns" className="mt-4 space-y-2.5 text-xs text-muted-foreground">
-                            <p className="font-semibold text-foreground">{isEn ? 'Warranty & Returns:' : 'Garansi & Retur:'}</p>
-                            <p>{isEn ? 'Items can be exchanged promptly if flacons arrive broken or leak during shipment, accompanied by official unboxing video proof.' : 'Barang dapat ditukar jika kemasan pecah atau mengalami kebocoran saat pengiriman dengan menyertakan video unboxing resmi.'}</p>
-                        </TabsContent>
+                const returnsTitle = isEn
+                    ? (cc?.returns_title_en || cc?.returns_title_id || 'Warranty & Returns:')
+                    : (cc?.returns_title_id || 'Garansi & Retur:');
+                const returnsContent = isEn
+                    ? (cc?.returns_content_en || cc?.returns_content_id || 'Items can be exchanged promptly if flacons arrive broken or leak during shipment, accompanied by official unboxing video proof.')
+                    : (cc?.returns_content_id || 'Barang dapat ditukar jika kemasan pecah atau mengalami kebocoran saat pengiriman dengan menyertakan video unboxing resmi.');
 
-                        <TabsContent value="terms" className="mt-4 space-y-2.5 text-xs text-muted-foreground">
-                            <p className="font-semibold text-foreground">{isEn ? 'Terms & Conditions:' : 'Syarat & Ketentuan:'}</p>
-                            <p>{isEn ? 'By accessing and ordering through Aroma Palace, you agree to our terms of service, payment options, and delivery policies.' : 'Dengan mengakses dan bertransaksi di Aroma Palace, Anda menyetujui seluruh ketentuan belanja, sistem pembayaran, dan ekspedisi kami.'}</p>
-                            <p>{isEn ? 'All perfume formulations sold are 100% authentic luxury fragrances stored in climate-controlled cellars.' : 'Seluruh varian parfum yang dijual 100% orisinal dan disimpan dalam suhu terkontrol untuk menjaga kestabilan aroma terbaik.'}</p>
-                        </TabsContent>
-                    </Tabs>
-                </DialogContent>
-            </Dialog>
+                const termsTitle = isEn
+                    ? (cc?.terms_title_en || cc?.terms_title_id || 'Terms & Conditions:')
+                    : (cc?.terms_title_id || 'Syarat & Ketentuan:');
+                const termsContent = isEn
+                    ? (cc?.terms_content_en || cc?.terms_content_id || "By accessing and ordering through Aroma Palace, you agree to our terms of service, payment options, and delivery policies.\nAll perfume formulations sold are 100% authentic luxury fragrances stored in climate-controlled cellars.")
+                    : (cc?.terms_content_id || "Dengan mengakses dan bertransaksi di Aroma Palace, Anda menyetujui seluruh ketentuan belanja, sistem pembayaran, dan ekspedisi kami.\nSeluruh varian parfum yang dijual 100% orisinal dan disimpan dalam suhu terkontrol untuk menjaga kestabilan aroma terbaik.");
+
+                return (
+                    <Dialog open={infoModalOpen} onOpenChange={setInfoModalOpen}>
+                        <DialogContent className="w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] sm:w-full sm:max-w-xl p-5 sm:p-6 rounded-2xl max-h-[90vh] overflow-y-auto">
+                            <DialogHeader>
+                                <DialogTitle className="text-lg font-bold">
+                                    {ccTitle}
+                                </DialogTitle>
+                                <DialogDescription className="text-xs">
+                                    {ccSubtitle}
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            <Tabs value={infoActiveTab} onValueChange={setInfoActiveTab} className="mt-2">
+                                <TabsList className="grid grid-cols-4 w-full">
+                                    <TabsTrigger value="faq" className="text-xs">FAQ</TabsTrigger>
+                                    <TabsTrigger value="shipping" className="text-xs">{isEn ? 'Shipping' : 'Pengiriman'}</TabsTrigger>
+                                    <TabsTrigger value="returns" className="text-xs">{isEn ? 'Warranty' : 'Garansi'}</TabsTrigger>
+                                    <TabsTrigger value="terms" className="text-xs">{isEn ? 'Terms' : 'Ketentuan'}</TabsTrigger>
+                                </TabsList>
+
+                                <TabsContent value="faq" className="mt-4">
+                                    {ccFaqs.length === 0 ? (
+                                        <p className="text-xs text-muted-foreground py-4 text-center">
+                                            {isEn ? 'No FAQ entries available yet.' : 'Belum ada daftar FAQ yang ditambahkan.'}
+                                        </p>
+                                    ) : (
+                                        <Accordion type="single" collapsible defaultValue="faq-0">
+                                            {ccFaqs.map((faq, idx) => (
+                                                <AccordionItem key={faq.id ?? idx} value={`faq-${idx}`}>
+                                                    <AccordionTrigger className="text-xs font-medium text-left">
+                                                        {isEn ? (faq.question_en || faq.question_id) : faq.question_id}
+                                                    </AccordionTrigger>
+                                                    <AccordionContent className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">
+                                                        {isEn ? (faq.answer_en || faq.answer_id) : faq.answer_id}
+                                                    </AccordionContent>
+                                                </AccordionItem>
+                                            ))}
+                                        </Accordion>
+                                    )}
+                                </TabsContent>
+
+                                <TabsContent value="shipping" className="mt-4 space-y-2.5 text-xs text-muted-foreground leading-relaxed">
+                                    <p className="font-semibold text-foreground">{shippingTitle}</p>
+                                    {renderParagraphs(shippingContent)}
+                                </TabsContent>
+
+                                <TabsContent value="returns" className="mt-4 space-y-2.5 text-xs text-muted-foreground leading-relaxed">
+                                    <p className="font-semibold text-foreground">{returnsTitle}</p>
+                                    {renderParagraphs(returnsContent)}
+                                </TabsContent>
+
+                                <TabsContent value="terms" className="mt-4 space-y-2.5 text-xs text-muted-foreground leading-relaxed">
+                                    <p className="font-semibold text-foreground">{termsTitle}</p>
+                                    {renderParagraphs(termsContent)}
+                                </TabsContent>
+                            </Tabs>
+                        </DialogContent>
+                    </Dialog>
+                );
+            })()}
 
             {/* POPUP 4: STORE LOCATOR MODAL (shadcn Dialog) */}
             <Dialog open={storeModalOpen} onOpenChange={setStoreModalOpen}>

@@ -33,6 +33,7 @@ import {
     UserCheck,
     Award,
     Coins,
+    LifeBuoy,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -331,8 +332,8 @@ export default function AdminLayout({ title, subtitle, children }: AdminLayoutPr
     const isBrands = url.startsWith('/manajemen-brand');
     const isVouchers = url.startsWith('/manajemen-voucher');
     const isArticles = url.startsWith('/manajemen-artikel');
-    const isSliderPromos = url.startsWith('/manajemen-slider-promo');
-    const isBanners = url.startsWith('/manajemen-banner');
+    const isBanners = url.startsWith('/manajemen-banner') || url.startsWith('/manajemen-slider-promo');
+    const isCustomerCare = url.startsWith('/layanan-pelanggan');
     const isStores = url.startsWith('/manajemen-butik');
     const isPaymentMethods = url.startsWith('/manajemen-pembayaran');
     const isShippingServices = url.startsWith('/layanan-pengiriman') || url.startsWith('/manajemen-pengiriman');
@@ -563,19 +564,6 @@ export default function AdminLayout({ title, subtitle, children }: AdminLayoutPr
                         </Link>
 
                         <Link
-                            href="/manajemen-slider-promo"
-                            onClick={() => setSidebarOpen(false)}
-                            className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all ${
-                                isSliderPromos
-                                    ? 'bg-muted text-primary font-semibold'
-                                    : 'text-muted-foreground hover:text-primary hover:bg-muted'
-                            }`}
-                        >
-                            <SlidersHorizontal className="size-4" />
-                            <span>Slider Promo</span>
-                        </Link>
-
-                        <Link
                             href="/manajemen-banner"
                             onClick={() => setSidebarOpen(false)}
                             className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all ${
@@ -585,7 +573,20 @@ export default function AdminLayout({ title, subtitle, children }: AdminLayoutPr
                             }`}
                         >
                             <LayoutTemplate className="size-4" />
-                            <span>Banner</span>
+                            <span>Banner &amp; Slider</span>
+                        </Link>
+
+                        <Link
+                            href="/layanan-pelanggan"
+                            onClick={() => setSidebarOpen(false)}
+                            className={`flex items-center gap-3 rounded-lg px-3 py-2 transition-all ${
+                                isCustomerCare
+                                    ? 'bg-muted text-primary font-semibold'
+                                    : 'text-muted-foreground hover:text-primary hover:bg-muted'
+                            }`}
+                        >
+                            <LifeBuoy className="size-4" />
+                            <span>Layanan &amp; Bantuan</span>
                         </Link>
 
                         <Separator className="my-2" />

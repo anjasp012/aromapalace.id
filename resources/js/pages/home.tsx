@@ -22,7 +22,7 @@ import ArticleCard, { type ArticleItem } from '@/components/ArticleCard';
 import BrandCard, { type BrandItem } from '@/components/BrandCard';
 import { useTranslation } from '@/lib/i18n';
 import { isVideoUrl } from '@/lib/utils';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 export interface SliderPromoItem {
     id: number;
@@ -62,6 +62,7 @@ interface HomeProps {
     articles?: ArticleItem[];
     sliderPromos?: SliderPromoItem[];
     banner?: BannerItem | null;
+    promoPopups?: BannerItem[];
 }
 
 export default function Home({
@@ -75,6 +76,7 @@ export default function Home({
     articles: propArticles = [],
     sliderPromos: propSliderPromos = [],
     banner: propBanner = null,
+    promoPopups: propPromoPopups = [],
 }: HomeProps) {
     const { props } = usePage<any>();
     const user = props?.auth?.user;
@@ -113,6 +115,38 @@ export default function Home({
     }, [banners]);
 
     const midBanner: BannerItem | null = propBanner || cachedHome?.banner || null;
+    const promoPopups: BannerItem[] = propPromoPopups.length > 0
+        ? propPromoPopups
+        : (propPopularProducts.length === 0 && propSliderPromos.length === 0 ? (cachedHome?.promoPopups || []) : []);
+
+    const [promoPopupOpen, setPromoPopupOpen] = useState(false);
+    const [activePopupIndex, setActivePopupIndex] = useState(0);
+
+    const promoPopupSignature = useMemo(
+        () => promoPopups.map((p) => p.id).join(','),
+        [promoPopups]
+    );
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || promoPopups.length === 0) return;
+
+        const seenSignature = sessionStorage.getItem('aromapalace_promo_popup_seen_v1');
+        if (seenSignature === promoPopupSignature) return;
+
+        const timer = window.setTimeout(() => {
+            setActivePopupIndex(0);
+            setPromoPopupOpen(true);
+        }, 450);
+
+        return () => window.clearTimeout(timer);
+    }, [promoPopupSignature, promoPopups.length]);
+
+    const handleClosePromoPopup = () => {
+        setPromoPopupOpen(false);
+        if (typeof window !== 'undefined' && promoPopupSignature) {
+            sessionStorage.setItem('aromapalace_promo_popup_seen_v1', promoPopupSignature);
+        }
+    };
 
     const [activeSlide, setActiveSlide] = useState(0);
     const [heroRef, heroApi] = useEmblaCarousel(
@@ -237,11 +271,13 @@ export default function Home({
                     vouchers: propVouchers,
                     articles: propArticles,
                     sliderPromos: propSliderPromos,
+                    banner: propBanner,
+                    promoPopups: propPromoPopups,
                     cachedAt: Date.now(),
                 }));
             } catch (e) { }
         }
-    }, [propPopularProducts, propDiscountedProducts, propRecommendedProducts, propCategories, propBrands, propVouchers, propArticles, propSliderPromos]);
+    }, [propPopularProducts, propDiscountedProducts, propRecommendedProducts, propCategories, propBrands, propVouchers, propArticles, propSliderPromos, propBanner, propPromoPopups]);
 
     // Products Datasets from Database (enforcing limits: categories 9, popular 5, recommended 5, brands 5)
     const popularProducts: ProductItem[] = (propPopularProducts.length > 0
@@ -920,6 +956,169 @@ export default function Home({
                     </DialogContent>
                 )}
             </Dialog>
+
+            {/* POPUP 3: PROMOTIONAL POPUP(S) FROM UNIFIED CMS */}
+            {promoPopups.length > 0 && (() => {
+                const currentPopup = promoPopups[activePopupIndex] || promoPopups[0];
+                if (!currentPopup) return null;
+
+                const hasMultiple = promoPopups.length > 1;
+                const popupSubtitle = pickText(currentPopup.subtitle || '', currentPopup.subtitle_en);
+                const popupTitle = pickText(currentPopup.title, currentPopup.title_en);
+                const popupDescription = pickText(currentPopup.description || '', currentPopup.description_en);
+
+                return (
+                    <Dialog
+                        open={promoPopupOpen}
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                handleClosePromoPopup();
+                            }
+                        }}
+                    >
+                        <DialogContent
+                            showCloseButton={false}
+                            className="w-[calc(100vw-28px)] max-w-[calc(100vw-28px)] sm:w-full sm:max-w-md p-0 gap-0 overflow-hidden rounded-2xl border border-[#E5A844]/30 bg-card shadow-2xl"
+                        >
+                            {/* Close button */}
+                            <button
+                                type="button"
+                                onClick={handleClosePromoPopup}
+                                aria-label={isEn ? 'Close promo popup' : 'Tutup popup promo'}
+                                className="absolute top-3 right-3 z-30 size-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-xs transition cursor-pointer"
+                            >
+                                <X className="size-4" />
+                            </button>
+
+                            {/* Multi-popup counter */}
+                            {hasMultiple && (
+                                <div className="absolute top-3 left-3 z-30 px-2.5 py-0.5 rounded-full bg-black/55 text-white text-[11px] font-semibold backdrop-blur-xs">
+                                    {activePopupIndex + 1} / {promoPopups.length}
+                                </div>
+                            )}
+
+                            {/* Media Showcase */}
+                            <div className="relative w-full bg-[#2B0305] flex items-center justify-center overflow-hidden">
+                                {currentPopup.image ? (
+                                    isVideoUrl(currentPopup.image) ? (
+                                        <video
+                                            src={currentPopup.image}
+                                            autoPlay
+                                            loop
+                                            muted
+                                            playsInline
+                                            className="w-full max-h-[58vh] object-contain"
+                                        />
+                                    ) : (
+                                        <img
+                                            src={currentPopup.image}
+                                            alt={popupTitle}
+                                            className="w-full max-h-[58vh] object-contain"
+                                        />
+                                    )
+                                ) : null}
+
+                                {hasMultiple && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setActivePopupIndex((prev) => (prev - 1 + promoPopups.length) % promoPopups.length)
+                                            }
+                                            aria-label={isEn ? 'Previous promo' : 'Promo sebelumnya'}
+                                            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 size-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center transition cursor-pointer"
+                                        >
+                                            <ChevronLeft className="size-4" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setActivePopupIndex((prev) => (prev + 1) % promoPopups.length)
+                                            }
+                                            aria-label={isEn ? 'Next promo' : 'Promo berikutnya'}
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 size-8 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center transition cursor-pointer"
+                                        >
+                                            <ChevronRight className="size-4" />
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+
+                            {/* Content & CTA Footer */}
+                            <div className="p-4 sm:p-5 space-y-3 bg-card text-card-foreground">
+                                <DialogHeader className="text-left space-y-1">
+                                    {popupSubtitle && (
+                                        <Badge variant="secondary" className="w-fit text-[10px]">
+                                            {popupSubtitle}
+                                        </Badge>
+                                    )}
+                                    <DialogTitle className="text-base sm:text-lg font-bold leading-snug">
+                                        {popupTitle}
+                                    </DialogTitle>
+                                    {popupDescription && (
+                                        <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+                                            {popupDescription}
+                                        </DialogDescription>
+                                    )}
+                                </DialogHeader>
+
+                                {hasMultiple && (
+                                    <div className="flex items-center justify-center gap-1.5 pt-0.5">
+                                        {promoPopups.map((item, idx) => (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                onClick={() => setActivePopupIndex(idx)}
+                                                aria-label={`Popup ${idx + 1}`}
+                                                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                                    idx === activePopupIndex
+                                                        ? 'w-5 bg-[#4A070B] dark:bg-[#E5A844]'
+                                                        : 'w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'
+                                                }`}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+
+                                <div className="flex flex-wrap gap-2 pt-1">
+                                    {currentPopup.button_link && (
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            className="flex-1 bg-[#4A070B] hover:bg-[#360407] text-white cursor-pointer"
+                                        >
+                                            <Link href={currentPopup.button_link} onClick={handleClosePromoPopup}>
+                                                {pickText(
+                                                    currentPopup.button_text || (isEn ? 'View Promo' : 'Lihat Promo'),
+                                                    currentPopup.button_text_en
+                                                )}
+                                            </Link>
+                                        </Button>
+                                    )}
+                                    {currentPopup.secondary_button_link && (
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                            className="cursor-pointer"
+                                        >
+                                            <Link href={currentPopup.secondary_button_link} onClick={handleClosePromoPopup}>
+                                                {pickText(
+                                                    currentPopup.secondary_button_text || (isEn ? 'Explore' : 'Jelajahi'),
+                                                    currentPopup.secondary_button_text_en
+                                                )}
+                                            </Link>
+                                        </Button>
+                                    )}
+                                    <Button variant="ghost" size="sm" onClick={handleClosePromoPopup} className="cursor-pointer">
+                                        {isEn ? 'Close' : 'Tutup'}
+                                    </Button>
+                                </div>
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+                );
+            })()}
         </Layout>
     );
 }

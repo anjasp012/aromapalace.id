@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\CustomerCareContent;
 use App\Models\Notification;
 use App\Models\Setting;
 use App\Models\Voucher;
@@ -114,6 +115,7 @@ class HandleInertiaRequests extends Middleware
                 'youtube' => (string) Setting::get('store_youtube', 'https://youtube.com/@aromapalace'),
                 'tiktok' => (string) Setting::get('store_tiktok', 'https://tiktok.com/@aromapalace'),
             ],
+            'customer_care' => fn () => CustomerCareContent::sharedData(),
             'header_vouchers' => fn () => Cache::remember('active_header_vouchers', 600, function () {
                 return Voucher::query()
                     ->where('is_active', true)

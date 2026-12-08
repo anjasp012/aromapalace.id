@@ -7,7 +7,6 @@ use App\Models\Banner;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\SliderPromo;
 use App\Models\Voucher;
 use App\Services\CatalogService;
 use App\Support\CatalogCache;
@@ -212,45 +211,44 @@ class HomeController extends Controller
             ->values()
             ->all();
 
-        // 8. Slider Promos from DB (ordered by custom sort_order)
-        $sliderPromos = SliderPromo::query()
-            ->orderBy('sort_order', 'asc')
-            ->orderBy('id', 'asc')
+        // 8. Hero Slider Items from unified banners table
+        $sliderPromos = Banner::query()
+            ->active()
+            ->forSlider()
+            ->ordered()
             ->get()
-            ->map(fn (SliderPromo $slider) => [
-                'id' => $slider->id,
-                'title' => $slider->title,
-                'title_en' => $slider->title_en,
-                'description' => $slider->description,
-                'description_en' => $slider->description_en,
-                'link' => $slider->link ?? '/products',
-                'thumbnail' => $slider->thumbnail,
+            ->map(fn (Banner $item) => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'title_en' => $item->title_en,
+                'description' => $item->description,
+                'description_en' => $item->description_en,
+                'link' => $item->button_link ?: '/products',
+                'thumbnail' => $item->image,
+                'button_text' => $item->button_text,
+                'button_text_en' => $item->button_text_en,
             ])
             ->values()
             ->all();
 
-        // 9. Promotional Mid-Banner from DB
+        // 9. Promotional Mid-Banner from unified banners table (max 1)
         $bannerModel = Banner::query()
-            ->where('is_active', true)
-            ->latest('id')
+            ->active()
+            ->forBanner()
+            ->ordered()
             ->first();
 
-        $banner = $bannerModel ? [
-            'id' => $bannerModel->id,
-            'subtitle' => $bannerModel->subtitle,
-            'subtitle_en' => $bannerModel->subtitle_en,
-            'title' => $bannerModel->title,
-            'title_en' => $bannerModel->title_en,
-            'description' => $bannerModel->description,
-            'description_en' => $bannerModel->description_en,
-            'image' => $bannerModel->image,
-            'button_text' => $bannerModel->button_text,
-            'button_text_en' => $bannerModel->button_text_en,
-            'button_link' => $bannerModel->button_link,
-            'secondary_button_text' => $bannerModel->secondary_button_text,
-            'secondary_button_text_en' => $bannerModel->secondary_button_text_en,
-            'secondary_button_link' => $bannerModel->secondary_button_link,
-        ] : null;
+        $banner = $bannerModel ? $this->mapBannerPayload($bannerModel) : null;
+
+        // 10. Promotional Popups from unified banners table (1 or more)
+        $promoPopups = Banner::query()
+            ->active()
+            ->forPopup()
+            ->ordered()
+            ->get()
+            ->map(fn (Banner $item) => $this->mapBannerPayload($item))
+            ->values()
+            ->all();
 
         return [
             'popularProducts' => $popularProducts,
@@ -263,6 +261,32 @@ class HomeController extends Controller
             'articles' => $articles,
             'sliderPromos' => $sliderPromos,
             'banner' => $banner,
+            'promoPopups' => $promoPopups,
+        ];
+    }
+
+    /**
+     * Format a Banner record for mid-banner or popup display.
+     *
+     * @return array<string, mixed>
+     */
+    protected function mapBannerPayload(Banner $item): array
+    {
+        return [
+            'id' => $item->id,
+            'subtitle' => $item->subtitle,
+            'subtitle_en' => $item->subtitle_en,
+            'title' => $item->title,
+            'title_en' => $item->title_en,
+            'description' => $item->description,
+            'description_en' => $item->description_en,
+            'image' => $item->image,
+            'button_text' => $item->button_text,
+            'button_text_en' => $item->button_text_en,
+            'button_link' => $item->button_link,
+            'secondary_button_text' => $item->secondary_button_text,
+            'secondary_button_text_en' => $item->secondary_button_text_en,
+            'secondary_button_link' => $item->secondary_button_link,
         ];
     }
 }

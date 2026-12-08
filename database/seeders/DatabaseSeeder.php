@@ -24,8 +24,8 @@ class DatabaseSeeder extends Seeder
             StoreSeeder::class,
             PaymentMethodSeeder::class,
             LoyaltyRewardSeeder::class,
-            SliderPromoSeeder::class,
             BannerSeeder::class,
+            CustomerCareSeeder::class,
             NotificationSeeder::class,
         ]);
     }

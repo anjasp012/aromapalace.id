@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\FlushesCatalogCache;
 use Database\Factories\BannerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -25,6 +26,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $secondary_button_text_en
  * @property string|null $secondary_button_link
  * @property bool $is_active
+ * @property bool $is_banner
+ * @property bool $is_slider
+ * @property bool $is_popup
+ * @property int $sort_order
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -43,6 +48,10 @@ use Illuminate\Support\Carbon;
     'secondary_button_text_en',
     'secondary_button_link',
     'is_active',
+    'is_banner',
+    'is_slider',
+    'is_popup',
+    'sort_order',
 ])]
 class Banner extends Model
 {
@@ -56,6 +65,50 @@ class Banner extends Model
     {
         return [
             'is_active' => 'boolean',
+            'is_banner' => 'boolean',
+            'is_slider' => 'boolean',
+            'is_popup' => 'boolean',
+            'sort_order' => 'integer',
         ];
+    }
+
+    /**
+     * Scope query to active promotional items.
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * Scope query to items enabled as Mid-Banner.
+     */
+    public function scopeForBanner(Builder $query): Builder
+    {
+        return $query->where('is_banner', true);
+    }
+
+    /**
+     * Scope query to items enabled in the Hero Slider.
+     */
+    public function scopeForSlider(Builder $query): Builder
+    {
+        return $query->where('is_slider', true);
+    }
+
+    /**
+     * Scope query to items enabled as Promotional Popup.
+     */
+    public function scopeForPopup(Builder $query): Builder
+    {
+        return $query->where('is_popup', true);
+    }
+
+    /**
+     * Order promotional items consistently by custom sort_order then id.
+     */
+    public function scopeOrdered(Builder $query): Builder
+    {
+        return $query->orderBy('sort_order', 'asc')->orderBy('id', 'asc');
     }
 }

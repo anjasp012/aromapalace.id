@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AdminLayout from '@/layouts/AdminLayout';
 import {
     Search,
     Plus,
     LayoutTemplate,
+    SlidersHorizontal,
+    Sparkles,
     ExternalLink,
     Edit3,
     Trash2,
@@ -14,7 +16,11 @@ import {
     Link as LinkIcon,
     CheckCircle2,
     XCircle,
-    Eye,
+    GripVertical,
+    ChevronUp,
+    ChevronDown,
+    Check,
+    Loader2,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -46,6 +52,10 @@ interface BannerItem {
     secondary_button_text_en?: string | null;
     secondary_button_link?: string | null;
     is_active: boolean;
+    is_banner: boolean;
+    is_slider: boolean;
+    is_popup: boolean;
+    sort_order?: number;
     created_at?: string;
 }
 
@@ -65,10 +75,14 @@ interface BannersIndexProps {
     };
     filters: {
         search: string;
+        type: 'all' | 'banner' | 'slider' | 'popup';
     };
     metrics: {
-        total_banners: number;
-        active_banners: number;
+        total_items: number;
+        active_items: number;
+        banner_count: number;
+        slider_count: number;
+        popup_count: number;
     };
 }
 
@@ -82,9 +96,33 @@ export default function AdminBannersIndex({
     const [isDeleting, setIsDeleting] = useState(false);
     const [togglingId, setTogglingId] = useState<number | null>(null);
 
+    const [items, setItems] = useState<BannerItem[]>(banners.data);
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+    const [isSavingOrder, setIsSavingOrder] = useState(false);
+    const [orderSavedSuccess, setOrderSavedSuccess] = useState(false);
+
+    useEffect(() => {
+        setItems(banners.data);
+    }, [banners.data]);
+
+    const activeType = filters.type || 'all';
+    const canReorder = !filters.search && activeType === 'all' && banners.last_page === 1;
+
+    const handleFilterChange = (nextType: 'all' | 'banner' | 'slider' | 'popup', nextSearch = search) => {
+        router.get(
+            '/manajemen-banner',
+            {
+                type: nextType === 'all' ? undefined : nextType,
+                search: nextSearch || undefined,
+            },
+            { preserveState: true }
+        );
+    };
+
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get('/manajemen-banner', { search: search || undefined }, { preserveState: true });
+        handleFilterChange(activeType, search);
     };
 
     const handleResetSearch = () => {
@@ -111,210 +149,305 @@ export default function AdminBannersIndex({
         });
     };
 
-    const activeBanner = banners.data.find((b) => b.is_active);
+    const saveNewOrder = (newItems: BannerItem[]) => {
+        setItems(newItems);
+        setIsSavingOrder(true);
+        setOrderSavedSuccess(false);
+
+        const payload = newItems.map((item, idx) => ({
+            id: item.id,
+            sort_order: idx + 1,
+        }));
+
+        router.post(
+            '/manajemen-banner/reorder',
+            { items: payload },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setIsSavingOrder(false);
+                    setOrderSavedSuccess(true);
+                    setTimeout(() => setOrderSavedSuccess(false), 2500);
+                },
+                onError: () => {
+                    setIsSavingOrder(false);
+                },
+            }
+        );
+    };
+
+    const handleMoveUp = (index: number) => {
+        if (index === 0) return;
+        const next = [...items];
+        const [moved] = next.splice(index, 1);
+        next.splice(index - 1, 0, moved);
+        saveNewOrder(next);
+    };
+
+    const handleMoveDown = (index: number) => {
+        if (index === items.length - 1) return;
+        const next = [...items];
+        const [moved] = next.splice(index, 1);
+        next.splice(index + 1, 0, moved);
+        saveNewOrder(next);
+    };
+
+    const handleDragStart = (e: React.DragEvent, index: number) => {
+        setDraggedIndex(index);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(index));
+    };
+
+    const handleDragOver = (e: React.DragEvent, index: number) => {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === index) return;
+        setDragOverIndex(index);
+    };
+
+    const handleDrop = (e: React.DragEvent, dropIndex: number) => {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === dropIndex) {
+            setDraggedIndex(null);
+            setDragOverIndex(null);
+            return;
+        }
+        const next = [...items];
+        const [moved] = next.splice(draggedIndex, 1);
+        next.splice(dropIndex, 0, moved);
+        setDraggedIndex(null);
+        setDragOverIndex(null);
+        saveNewOrder(next);
+    };
+
+    const filterTabs = [
+        { key: 'all' as const, label: `Semua (${metrics.total_items})` },
+        { key: 'banner' as const, label: `Banner (${metrics.banner_count}/1)` },
+        { key: 'slider' as const, label: `Slider (${metrics.slider_count})` },
+        { key: 'popup' as const, label: `Popup (${metrics.popup_count})` },
+    ];
 
     return (
         <AdminLayout
-            title="Kelola Banner Promosi"
-            subtitle="Manajemen banner promo khusus di beranda (Exclusive Offer) dengan kontrol judul, subtitle, deskripsi, gambar/video, dan arahan tombol."
+            title="Banner, Slider & Popup"
+            subtitle="Kelola materi promosi terpadu dalam 1 database. Centang penempatan apakah item tampil sebagai Banner (maks. 1), Hero Slider, atau Popup."
         >
-            <Head title="Kelola Banner - Admin Panel" />
+            <Head title="Kelola Banner & Slider - Admin Panel" />
 
             <div className="space-y-6">
-                {/* 1. Metrics & Action Bar */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* 1. Metrics Overview */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <Card className="shadow-xs">
                         <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">
-                                Kuota Banner
+                            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
+                                Total Item Aktif
                             </CardTitle>
-                            <LayoutTemplate className="size-4 text-primary" />
+                            <CheckCircle2 className="size-4 text-emerald-600" />
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">{metrics.total_banners} / 1 Banner</div>
-                            <p className="text-xs text-muted-foreground mt-1">
-                                Hanya diperbolehkan maksimal 1 banner promosi untuk penawaran khusus di beranda
+                            <div className="text-xl sm:text-2xl font-bold">
+                                {metrics.active_items} <span className="text-sm font-normal text-muted-foreground">/ {metrics.total_items}</span>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-1">
+                                Materi promosi aktif di beranda
                             </p>
                         </CardContent>
                     </Card>
 
                     <Card className="shadow-xs">
                         <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="text-sm font-medium text-muted-foreground">
-                                Banner Aktif
+                            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
+                                Slot Banner
                             </CardTitle>
-                            <CheckCircle2 className="size-4 text-emerald-600" />
+                            <LayoutTemplate className="size-4 text-[#4A070B]" />
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold text-emerald-600">{metrics.active_banners}</div>
-                            <p className="text-xs text-muted-foreground mt-1">
-                                Ditampilkan langsung di section penawaran khusus beranda
+                            <div className="text-xl sm:text-2xl font-bold">{metrics.banner_count} / 1</div>
+                            <p className="text-[11px] text-muted-foreground mt-1">
+                                Maksimal 1 banner tengah beranda
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="shadow-xs">
+                        <CardHeader className="flex flex-row items-center justify-between pb-2">
+                            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
+                                Hero Slider
+                            </CardTitle>
+                            <SlidersHorizontal className="size-4 text-sky-600" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-xl sm:text-2xl font-bold text-sky-600">{metrics.slider_count}</div>
+                            <p className="text-[11px] text-muted-foreground mt-1">
+                                Boleh lebih dari 1 slide
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="shadow-xs">
+                        <CardHeader className="flex flex-row items-center justify-between pb-2">
+                            <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
+                                Promo Popup
+                            </CardTitle>
+                            <Sparkles className="size-4 text-emerald-600" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-xl sm:text-2xl font-bold text-emerald-600">{metrics.popup_count}</div>
+                            <p className="text-[11px] text-muted-foreground mt-1">
+                                Boleh lebih dari 1 popup
                             </p>
                         </CardContent>
                     </Card>
                 </div>
 
-                {/* 2. Live Storefront Preview */}
-                {activeBanner && (
-                    <Card className="border border-border/80 shadow-xs overflow-hidden">
-                        <CardHeader className="bg-muted/40 pb-3">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <Eye className="size-4 text-primary" />
-                                    <CardTitle className="text-sm font-semibold">Pratinjau Banner Aktif di Beranda</CardTitle>
-                                </div>
-                                <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
-                                    Sedang Ditampilkan
-                                </Badge>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-4 sm:p-6 bg-muted/20">
-                            <div className="bg-primary text-primary-foreground p-6 sm:p-8 rounded-xl shadow-sm overflow-hidden">
-                                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                                    <div className="md:col-span-7 space-y-3">
-                                        {activeBanner.subtitle && (
-                                            <Badge variant="secondary" className="w-fit text-xs">
-                                                {activeBanner.subtitle}
-                                            </Badge>
-                                        )}
-                                        <h3 className="text-xl sm:text-2xl font-bold tracking-tight">
-                                            {activeBanner.title}
-                                        </h3>
-                                        {activeBanner.description && (
-                                            <p className="text-xs sm:text-sm opacity-90 max-w-md leading-relaxed">
-                                                {activeBanner.description}
-                                            </p>
-                                        )}
-                                        <div className="pt-2 flex flex-wrap gap-2.5">
-                                            {activeBanner.button_link && (
-                                                <Button variant="secondary" size="sm" asChild>
-                                                    <a href={activeBanner.button_link} target="_blank" rel="noreferrer">
-                                                        <span>{activeBanner.button_text || 'Belanja Promo'}</span>
-                                                        <ExternalLink className="size-3.5 ml-1.5" />
-                                                    </a>
-                                                </Button>
-                                            )}
-                                            {activeBanner.secondary_button_link && (
-                                                <Button variant="outline" size="sm" className="bg-transparent border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10" asChild>
-                                                    <a href={activeBanner.secondary_button_link} target="_blank" rel="noreferrer">
-                                                        <span>{activeBanner.secondary_button_text || 'Cek Keranjang'}</span>
-                                                    </a>
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div className="md:col-span-5 flex justify-center lg:justify-end">
-                                        <div className="relative w-full h-36 sm:h-48 rounded-xl overflow-hidden border border-primary-foreground/20 bg-black/10 flex items-center justify-center">
-                                            {activeBanner.image ? (
-                                                isVideoUrl(activeBanner.image) ? (
-                                                    <video
-                                                        src={activeBanner.image}
-                                                        autoPlay
-                                                        loop
-                                                        muted
-                                                        playsInline
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                ) : (
-                                                    <img
-                                                        src={activeBanner.image}
-                                                        alt={activeBanner.title}
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                )
-                                            ) : (
-                                                <div className="text-xs opacity-75">Tidak ada gambar</div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
-
-                {/* 3. Search & Add Action Bar */}
+                {/* 2. Search, Filter Tabs & Add Action Bar */}
                 <Card className="shadow-xs">
-                    <CardContent className="p-4 flex flex-col sm:flex-row gap-3 justify-between items-center">
-                        <form onSubmit={handleSearchSubmit} className="flex gap-2 w-full sm:w-80">
-                            <div className="relative w-full">
-                                <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                                <Input
-                                    type="text"
-                                    placeholder="Cari judul, subtitle, atau tautan..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="pl-8 text-xs h-9"
-                                />
-                            </div>
-                            <Button type="submit" size="sm" variant="secondary" className="h-9 cursor-pointer">
-                                Cari
-                            </Button>
-                            {filters.search && (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={handleResetSearch}
-                                    className="h-9 text-xs"
-                                >
-                                    <RefreshCw className="size-3.5 mr-1" />
-                                    Reset
+                    <CardContent className="p-4 space-y-3">
+                        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center">
+                            <form onSubmit={handleSearchSubmit} className="flex gap-2 w-full sm:w-80">
+                                <div className="relative w-full">
+                                    <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                                    <Input
+                                        type="text"
+                                        placeholder="Cari judul, subtitle, atau tautan..."
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        className="pl-8 text-xs h-9"
+                                    />
+                                </div>
+                                <Button type="submit" size="sm" variant="secondary" className="h-9 cursor-pointer">
+                                    Cari
                                 </Button>
-                            )}
-                        </form>
+                                {(filters.search || activeType !== 'all') && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={handleResetSearch}
+                                        className="h-9 text-xs"
+                                    >
+                                        <RefreshCw className="size-3.5 mr-1" />
+                                        Reset
+                                    </Button>
+                                )}
+                            </form>
 
-                        {banners.total === 0 ? (
-                            <Button size="sm" asChild className="w-full sm:w-auto h-9">
-                                <Link href="/manajemen-banner/create" className="flex items-center gap-1.5">
-                                    <Plus className="size-4" />
-                                    <span>Tambah Banner</span>
-                                </Link>
-                            </Button>
-                        ) : (
-                            <Button size="sm" variant="outline" asChild className="w-full sm:w-auto h-9">
-                                <Link href={`/manajemen-banner/${banners.data[0]?.id}/edit`} className="flex items-center gap-1.5">
-                                    <Edit3 className="size-4" />
-                                    <span>Edit Banner</span>
-                                </Link>
-                            </Button>
-                        )}
+                            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                                {isSavingOrder && (
+                                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                                        <Loader2 className="size-3.5 animate-spin" />
+                                        Menyimpan urutan...
+                                    </span>
+                                )}
+                                {orderSavedSuccess && (
+                                    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 font-medium">
+                                        <Check className="size-3.5" />
+                                        Urutan tersimpan
+                                    </span>
+                                )}
+                                <Button size="sm" asChild className="w-full sm:w-auto h-9 bg-[#4A070B] hover:bg-[#360407] text-white">
+                                    <Link href="/manajemen-banner/create" className="flex items-center gap-1.5">
+                                        <Plus className="size-4" />
+                                        <span>Tambah Promosi</span>
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-border/60">
+                            {filterTabs.map((tab) => {
+                                const isActive = activeType === tab.key;
+                                return (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        onClick={() => handleFilterChange(tab.key)}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                            isActive
+                                                ? 'bg-[#4A070B] text-white'
+                                                : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted'
+                                        }`}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </CardContent>
                 </Card>
 
-                {/* 4. Banner Table List */}
+                {/* 3. Unified Table List */}
                 <Card className="shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="border-b bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
-                                    <th className="h-10 px-4 text-left font-medium w-12">#</th>
-                                    <th className="h-10 px-4 text-left font-medium">Banner Media &amp; Judul</th>
-                                    <th className="h-10 px-4 text-left font-medium">Versi Bahasa Inggris</th>
-                                    <th className="h-10 px-4 text-left font-medium">Arahan Tombol</th>
+                                    <th className="h-10 px-4 text-left font-medium w-20">Urutan</th>
+                                    <th className="h-10 px-4 text-left font-medium">Media &amp; Judul</th>
+                                    <th className="h-10 px-4 text-left font-medium">Penempatan</th>
+                                    <th className="h-10 px-4 text-left font-medium">Tautan &amp; Bahasa Inggris</th>
                                     <th className="h-10 px-4 text-center font-medium">Status</th>
                                     <th className="h-10 px-4 text-right font-medium">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y text-xs">
-                                {banners.data.length === 0 ? (
+                                {items.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="p-8 text-center text-muted-foreground">
                                             <div className="flex flex-col items-center justify-center gap-2">
                                                 <LayoutTemplate className="size-8 text-muted-foreground/40" />
-                                                <p className="text-sm font-medium text-foreground">Tidak ada data banner ditemukan</p>
-                                                <p className="text-xs text-muted-foreground">Coba ubah kata kunci pencarian Anda atau buat banner baru.</p>
+                                                <p className="text-sm font-medium text-foreground">Belum ada data banner, slider, atau popup</p>
+                                                <p className="text-xs text-muted-foreground">Klik &ldquo;Tambah Promosi&rdquo; untuk membuat materi promosi baru.</p>
                                             </div>
                                         </td>
                                     </tr>
                                 ) : (
-                                    banners.data.map((banner, index) => (
-                                        <tr key={banner.id} className="hover:bg-muted/50 transition-colors">
+                                    items.map((banner, index) => (
+                                        <tr
+                                            key={banner.id}
+                                            draggable={canReorder}
+                                            onDragStart={(e) => canReorder && handleDragStart(e, index)}
+                                            onDragOver={(e) => canReorder && handleDragOver(e, index)}
+                                            onDrop={(e) => canReorder && handleDrop(e, index)}
+                                            onDragEnd={() => {
+                                                setDraggedIndex(null);
+                                                setDragOverIndex(null);
+                                            }}
+                                            className={`hover:bg-muted/50 transition-colors ${
+                                                dragOverIndex === index ? 'bg-primary/5 ring-1 ring-inset ring-primary/40' : ''
+                                            }`}
+                                        >
                                             <td className="p-4 align-middle text-muted-foreground font-mono">
-                                                {(banners.current_page - 1) * 15 + index + 1}
+                                                <div className="flex items-center gap-1.5">
+                                                    {canReorder && (
+                                                        <GripVertical className="size-4 text-muted-foreground/50 cursor-grab shrink-0" />
+                                                    )}
+                                                    <span>#{(banners.current_page - 1) * 50 + index + 1}</span>
+                                                    {canReorder && (
+                                                        <div className="flex flex-col ml-1">
+                                                            <button
+                                                                type="button"
+                                                                disabled={index === 0 || isSavingOrder}
+                                                                onClick={() => handleMoveUp(index)}
+                                                                className="p-0.5 hover:text-foreground disabled:opacity-30 cursor-pointer"
+                                                                title="Naikkan urutan"
+                                                            >
+                                                                <ChevronUp className="size-3" />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={index === items.length - 1 || isSavingOrder}
+                                                                onClick={() => handleMoveDown(index)}
+                                                                className="p-0.5 hover:text-foreground disabled:opacity-30 cursor-pointer"
+                                                                title="Turunkan urutan"
+                                                            >
+                                                                <ChevronDown className="size-3" />
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </div>
                                             </td>
 
-                                            {/* Media & Judul */}
+                                            {/* Media & Title */}
                                             <td className="p-4 align-middle font-medium text-foreground">
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-20 h-14 rounded-md border bg-muted flex items-center justify-center overflow-hidden shrink-0 shadow-xs relative">
@@ -372,48 +505,45 @@ export default function AdminBannersIndex({
                                                 </div>
                                             </td>
 
-                                            {/* English Version */}
-                                            <td className="p-4 align-middle text-muted-foreground max-w-xs">
-                                                {banner.title_en ? (
-                                                    <div className="space-y-1">
-                                                        {banner.subtitle_en && (
-                                                            <div className="text-[10px] text-muted-foreground font-mono">
-                                                                {banner.subtitle_en}
-                                                            </div>
-                                                        )}
-                                                        <div className="font-medium text-foreground line-clamp-1 flex items-center gap-1">
-                                                            <Globe className="size-3 text-muted-foreground shrink-0" />
-                                                            <span>{banner.title_en}</span>
-                                                        </div>
-                                                        {banner.description_en && (
-                                                            <p className="text-[11px] text-muted-foreground line-clamp-1">
-                                                                {banner.description_en}
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-muted-foreground/60 italic text-[11px]">
-                                                        Belum diterjemahkan
-                                                    </span>
-                                                )}
-                                            </td>
-
-                                            {/* Arahan Tombol */}
+                                            {/* Placement Badges */}
                                             <td className="p-4 align-middle">
-                                                <div className="space-y-1 text-[11px]">
-                                                    <div className="flex items-center gap-1.5 text-foreground font-medium">
-                                                        <LinkIcon className="size-3 text-primary shrink-0" />
-                                                        <span>{banner.button_text || 'Belanja Promo'}:</span>
-                                                        <code className="bg-muted px-1 py-0.5 rounded text-[10px] text-primary">
-                                                            {banner.button_link || '/products?discount=1'}
-                                                        </code>
-                                                    </div>
-                                                    {banner.secondary_button_link && (
-                                                        <div className="text-muted-foreground text-[10px]">
-                                                            Sekunder: {banner.secondary_button_text} ({banner.secondary_button_link})
-                                                        </div>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {banner.is_banner && (
+                                                        <Badge className="bg-[#4A070B] text-white text-[10px] border-0">
+                                                            Banner
+                                                        </Badge>
+                                                    )}
+                                                    {banner.is_slider && (
+                                                        <Badge variant="outline" className="bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30 text-[10px]">
+                                                            Slider
+                                                        </Badge>
+                                                    )}
+                                                    {banner.is_popup && (
+                                                        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[10px]">
+                                                            Popup
+                                                        </Badge>
                                                     )}
                                                 </div>
+                                            </td>
+
+                                            {/* Links & English */}
+                                            <td className="p-4 align-middle max-w-xs space-y-1">
+                                                <div className="flex items-center gap-1.5 text-[11px] text-foreground font-medium">
+                                                    <LinkIcon className="size-3 text-primary shrink-0" />
+                                                    <code className="bg-muted px-1.5 py-0.5 rounded text-[10px] text-primary truncate max-w-[180px]">
+                                                        {banner.button_link || '/products'}
+                                                    </code>
+                                                </div>
+                                                {banner.title_en ? (
+                                                    <div className="text-[11px] text-muted-foreground line-clamp-1 flex items-center gap-1">
+                                                        <Globe className="size-3 shrink-0" />
+                                                        <span className="truncate">{banner.title_en}</span>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-muted-foreground/60 italic text-[10px] block">
+                                                        EN belum diisi
+                                                    </span>
+                                                )}
                                             </td>
 
                                             {/* Status */}
@@ -439,7 +569,7 @@ export default function AdminBannersIndex({
                                                 </Button>
                                             </td>
 
-                                            {/* Aksi */}
+                                            {/* Actions */}
                                             <td className="p-4 align-middle text-right">
                                                 <div className="flex items-center justify-end gap-1">
                                                     <Button
@@ -450,7 +580,7 @@ export default function AdminBannersIndex({
                                                     >
                                                         <Link href={`/manajemen-banner/${banner.id}/edit`}>
                                                             <Edit3 className="size-3.5" />
-                                                            <span className="sr-only">Edit Banner</span>
+                                                            <span className="sr-only">Edit</span>
                                                         </Link>
                                                     </Button>
                                                     <Button
@@ -460,7 +590,7 @@ export default function AdminBannersIndex({
                                                         className="size-8 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                                                     >
                                                         <Trash2 className="size-3.5" />
-                                                        <span className="sr-only">Hapus Banner</span>
+                                                        <span className="sr-only">Hapus</span>
                                                     </Button>
                                                 </div>
                                             </td>
@@ -471,7 +601,6 @@ export default function AdminBannersIndex({
                         </table>
                     </div>
 
-                    {/* Pagination Links */}
                     {banners.last_page > 1 && (
                         <div className="p-4 border-t flex items-center justify-between text-xs text-muted-foreground">
                             <div>
@@ -505,9 +634,9 @@ export default function AdminBannersIndex({
             <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Konfirmasi Hapus Banner</DialogTitle>
+                        <DialogTitle>Konfirmasi Hapus Promosi</DialogTitle>
                         <DialogDescription>
-                            Apakah Anda yakin ingin menghapus banner <strong>{deleteTarget?.title}</strong>? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.
+                            Apakah Anda yakin ingin menghapus <strong>{deleteTarget?.title}</strong>? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-0">
@@ -526,7 +655,7 @@ export default function AdminBannersIndex({
                             disabled={isDeleting}
                             className="cursor-pointer"
                         >
-                            {isDeleting ? 'Menghapus...' : 'Ya, Hapus Banner'}
+                            {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -534,4 +663,3 @@ export default function AdminBannersIndex({
         </AdminLayout>
     );
 }
-
