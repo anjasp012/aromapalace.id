@@ -739,6 +739,15 @@ export default function Layout({ children, showFooter = true, showBottomNav, dis
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
+    // Focus spotlight search input when modal opens
+    useEffect(() => {
+        if (!spotlightOpen) return;
+        const timer = window.setTimeout(() => {
+            spotlightInputRef.current?.focus();
+        }, 50);
+        return () => window.clearTimeout(timer);
+    }, [spotlightOpen]);
+
     // Sync header offsetHeight to --main-header-height CSS variable
     useEffect(() => {
         const updateHeaderHeight = () => {
@@ -1678,12 +1687,19 @@ export default function Layout({ children, showFooter = true, showBottomNav, dis
                     }
                 }}
             >
-                <DialogContent className="w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] sm:w-full sm:max-w-2xl p-0 overflow-hidden shadow-2xl border-border/80 rounded-2xl">
+                <DialogContent
+                    onOpenAutoFocus={(e) => {
+                        e.preventDefault();
+                        spotlightInputRef.current?.focus();
+                    }}
+                    className="w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] sm:w-full sm:max-w-2xl p-0 overflow-hidden shadow-2xl border-border/80 rounded-2xl"
+                >
                     {/* Search Input Bar */}
                     <div className="p-3.5 sm:p-4 px-4 border-b border-border/80 flex items-center gap-2.5 sm:gap-3 bg-card">
                         <Search className="w-5 h-5 text-muted-foreground shrink-0" />
                         <Input
                             ref={spotlightInputRef}
+                            autoFocus
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             onKeyDown={(e) => {
