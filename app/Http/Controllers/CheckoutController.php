@@ -641,6 +641,7 @@ class CheckoutController extends Controller
                 $paymentChannel = $pm ? $pm->name : 'Transfer Manual';
                 $paymentCode = ($pm && $pm->account_number) ? $pm->account_number : 'MANUAL-'.strtoupper(Str::random(6));
                 $expiredAt = now()->addHours(24);
+                $gatewayPaymentUrl = null;
 
                 // Check if unique code is enabled for this specific payment method
                 $methodUnique = $pm ? (bool) $pm->use_unique_code : false;
