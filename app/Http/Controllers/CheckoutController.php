@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\CancelExpiredOrderJob;
 use App\Models\DeviceToken;
 use App\Models\LoyaltyPointHistory;
+use App\Models\ManualCourier;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Product;
@@ -430,12 +431,79 @@ class CheckoutController extends Controller
         }
 
         $rateDetails = $this->kurirAPIService->getRatesWithDetails((string) $destinationId, $weight);
+        $apiRates = $rateDetails['rates'] ?? [];
+        $mergedRates = $this->appendManualCourierRates($apiRates);
 
         return response()->json([
-            'status' => $rateDetails['status'] ?? false,
+            'status' => ($rateDetails['status'] ?? false) || count($mergedRates) > 0,
             'message' => $rateDetails['message'] ?? null,
-            'rates' => $rateDetails['rates'] ?? [],
+            'rates' => $mergedRates,
         ]);
+    }
+
+    /**
+     * Append active manual couriers priced at the average of API Regular rates.
+     *
+     * @param  array<int, array<string, mixed>>  $apiRates
+     * @return array<int, array<string, mixed>>
+     */
+    protected function appendManualCourierRates(array $apiRates): array
+    {
+        $manualCouriers = ManualCourier::query()->active()->ordered()->get();
+        if ($manualCouriers->isEmpty()) {
+            return $apiRates;
+        }
+
+        $regularPrices = [];
+        $fallbackPrices = [];
+
+        foreach ($apiRates as $rate) {
+            $price = (int) ($rate['price'] ?? $rate['cost'] ?? 0);
+            if ($price <= 0) {
+                continue;
+            }
+
+            $fallbackPrices[] = $price;
+
+            $type = strtolower((string) ($rate['type'] ?? ''));
+            $name = strtolower((string) ($rate['name'] ?? ''));
+            $code = strtoupper((string) ($rate['code'] ?? ''));
+
+            if (str_contains($type, 'reg') || str_contains($name, 'reg') || $code === 'REG') {
+                $regularPrices[] = $price;
+            }
+        }
+
+        $sourcePrices = count($regularPrices) > 0 ? $regularPrices : $fallbackPrices;
+        if (count($sourcePrices) === 0) {
+            return $apiRates;
+        }
+
+        $avgPrice = (int) round(array_sum($sourcePrices) / count($sourcePrices));
+
+        foreach ($manualCouriers as $courier) {
+            $code = strtoupper($courier->code);
+            $serviceCode = strtoupper($courier->service_code ?: 'REG');
+            $serviceName = $courier->service_name ?: 'Regular';
+            $logo = $courier->logo ?: '';
+
+            $apiRates[] = [
+                'service' => $code,
+                'name' => "{$courier->name} - {$serviceName} ({$serviceCode})",
+                'code' => $serviceCode,
+                'type' => $serviceName,
+                'price' => $avgPrice,
+                'cost' => $avgPrice,
+                'price_formatted' => number_format($avgPrice, 0, ',', '.'),
+                'etd' => $courier->etd ?: '',
+                'insurance' => '0',
+                'logo' => $logo,
+                'courier_logo' => $logo,
+                'is_manual' => true,
+            ];
+        }
+
+        return $apiRates;
     }
 
     /**

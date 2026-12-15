@@ -27,6 +27,7 @@ import {
 import SearchableSelect, { SearchableOption } from '@/components/ui/searchable-select';
 import AddressMapPicker from '@/components/AddressMapPicker';
 import { fetchCoverageUntilNotEmpty } from '@/lib/coverage-fetcher';
+import ManualCouriersSection, { type ManualCourierItem } from './ManualCouriersSection';
 
 interface BalanceInfo {
     is_connected: boolean;
@@ -57,6 +58,7 @@ interface ShippingSettingsProps {
     initial_provinces?: SearchableOption[];
     initial_cities?: SearchableOption[];
     initial_districts?: SearchableOption[];
+    manualCouriers?: ManualCourierItem[];
 }
 
 export default function ShippingServicesIndex({
@@ -65,6 +67,7 @@ export default function ShippingServicesIndex({
     initial_provinces = [],
     initial_cities = [],
     initial_districts = [],
+    manualCouriers = [],
 }: ShippingSettingsProps) {
     const { data, setData, post, processing, errors } = useForm({
         kurirapi_key: settings.kurirapi_key || '',
@@ -726,6 +729,9 @@ export default function ShippingServicesIndex({
                     </Button>
                 </div>
             </form>
+
+            {/* Manual Couriers Management Section */}
+            <ManualCouriersSection manualCouriers={manualCouriers} />
         </AdminLayout>
     );
 }

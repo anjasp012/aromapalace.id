@@ -163,6 +163,10 @@ Route::middleware(['auth', 'admin'])->group(function () {
     // Courier & Shipping Services Management
     Route::get('/layanan-pengiriman', [ShippingServiceController::class, 'index'])->name('shipping-services.index');
     Route::post('/layanan-pengiriman', [ShippingServiceController::class, 'update'])->name('shipping-services.update');
+    Route::post('/layanan-pengiriman/manual-couriers', [ShippingServiceController::class, 'storeManualCourier'])->name('shipping-services.manual-couriers.store');
+    Route::match(['put', 'patch', 'post'], '/layanan-pengiriman/manual-couriers/{manualCourier}', [ShippingServiceController::class, 'updateManualCourier'])->name('shipping-services.manual-couriers.update');
+    Route::patch('/layanan-pengiriman/manual-couriers/{manualCourier}/toggle', [ShippingServiceController::class, 'toggleManualCourier'])->name('shipping-services.manual-couriers.toggle');
+    Route::delete('/layanan-pengiriman/manual-couriers/{manualCourier}', [ShippingServiceController::class, 'destroyManualCourier'])->name('shipping-services.manual-couriers.destroy');
 
     // Store Settings
     Route::get('/pengaturan', [SettingController::class, 'index'])->name('settings.index');

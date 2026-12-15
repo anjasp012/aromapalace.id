@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ManualCourier;
 use App\Models\Setting;
 use App\Services\KurirAPIService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -92,6 +96,7 @@ class ShippingServiceController extends Controller
             'initial_provinces' => $initialProvinces,
             'initial_cities' => $initialCities,
             'initial_districts' => $initialDistricts,
+            'manualCouriers' => ManualCourier::query()->ordered()->get(),
         ]);
     }
 
@@ -157,5 +162,139 @@ class ShippingServiceController extends Controller
         Setting::clearCache();
 
         return back()->with('success', 'Pengaturan layanan pengiriman dan origin butik berhasil disimpan.');
+    }
+
+    /**
+     * Store a new manual courier option.
+     */
+    public function storeManualCourier(Request $request): RedirectResponse
+    {
+        $validated = $this->validateManualCourier($request);
+
+        $logoUrl = $this->resolveCourierLogo($request);
+        $nextOrder = ((int) ManualCourier::max('sort_order')) + 1;
+
+        $courier = ManualCourier::create([
+            'name' => trim($validated['name']),
+            'code' => strtoupper(trim($validated['code'])),
+            'service_name' => trim((string) ($validated['service_name'] ?? 'Regular')) ?: 'Regular',
+            'service_code' => strtoupper(trim((string) ($validated['service_code'] ?? 'REG')) ?: 'REG'),
+            'etd' => ! empty($validated['etd']) ? trim($validated['etd']) : null,
+            'logo' => $logoUrl,
+            'is_active' => $request->boolean('is_active', true),
+            'sort_order' => $nextOrder,
+        ]);
+
+        return back()->with('success', "Ekspedisi manual '{$courier->name}' berhasil ditambahkan.");
+    }
+
+    /**
+     * Update an existing manual courier option.
+     */
+    public function updateManualCourier(Request $request, ManualCourier $manualCourier): RedirectResponse
+    {
+        $validated = $this->validateManualCourier($request, $manualCourier->id);
+        $logoUrl = $this->resolveCourierLogo($request, $manualCourier->logo);
+
+        $manualCourier->update([
+            'name' => trim($validated['name']),
+            'code' => strtoupper(trim($validated['code'])),
+            'service_name' => trim((string) ($validated['service_name'] ?? 'Regular')) ?: 'Regular',
+            'service_code' => strtoupper(trim((string) ($validated['service_code'] ?? 'REG')) ?: 'REG'),
+            'etd' => ! empty($validated['etd']) ? trim($validated['etd']) : null,
+            'logo' => $logoUrl,
+            'is_active' => $request->boolean('is_active', true),
+        ]);
+
+        return back()->with('success', "Ekspedisi manual '{$manualCourier->name}' berhasil diperbarui.");
+    }
+
+    /**
+     * Toggle active status of a manual courier.
+     */
+    public function toggleManualCourier(ManualCourier $manualCourier): RedirectResponse
+    {
+        $manualCourier->update(['is_active' => ! $manualCourier->is_active]);
+
+        $statusText = $manualCourier->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+        return back()->with('success', "Ekspedisi '{$manualCourier->name}' berhasil {$statusText}.");
+    }
+
+    /**
+     * Delete a manual courier and remove its uploaded logo if stored locally.
+     */
+    public function destroyManualCourier(ManualCourier $manualCourier): RedirectResponse
+    {
+        $name = $manualCourier->name;
+
+        if (! empty($manualCourier->logo) && str_contains($manualCourier->logo, '/storage/couriers/')) {
+            Storage::disk('public')->delete(str_replace('/storage/', '', $manualCourier->logo));
+        }
+
+        $manualCourier->delete();
+
+        return back()->with('success', "Ekspedisi manual '{$name}' berhasil dihapus.");
+    }
+
+    /**
+     * Validate manual courier payload.
+     *
+     * @return array<string, mixed>
+     */
+    protected function validateManualCourier(Request $request, ?int $ignoreId = null): array
+    {
+        if ($request->has('code')) {
+            $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
+        }
+
+        return $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'code' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('manual_couriers', 'code')->ignore($ignoreId),
+            ],
+            'service_name' => ['nullable', 'string', 'max:100'],
+            'service_code' => ['nullable', 'string', 'max:50'],
+            'etd' => ['nullable', 'string', 'max:100'],
+            'logo' => ['nullable'],
+            'is_active' => ['nullable', 'boolean'],
+        ], [
+            'name.required' => 'Nama ekspedisi wajib diisi.',
+            'code.required' => 'Kode ekspedisi wajib diisi.',
+            'code.unique' => 'Kode ekspedisi tersebut sudah terdaftar.',
+        ]);
+    }
+
+    /**
+     * Store uploaded courier logo or preserve existing/string URL.
+     */
+    protected function resolveCourierLogo(Request $request, ?string $existingLogo = null): ?string
+    {
+        if ($request->hasFile('logo')) {
+            $request->validate([
+                'logo' => ['file', 'mimes:jpeg,png,jpg,webp,gif,svg,avif', 'max:5120'],
+            ], [
+                'logo.mimes' => 'Format foto/logo harus berupa JPG, PNG, WEBP, GIF, atau SVG.',
+                'logo.max' => 'Ukuran foto/logo maksimal 5MB.',
+            ]);
+
+            $file = $request->file('logo');
+            if ($file instanceof UploadedFile && $file->isValid()) {
+                if (! empty($existingLogo) && str_contains($existingLogo, '/storage/couriers/')) {
+                    Storage::disk('public')->delete(str_replace('/storage/', '', $existingLogo));
+                }
+
+                return Storage::url($file->store('couriers', 'public'));
+            }
+        }
+
+        if ($request->filled('logo') && is_string($request->input('logo'))) {
+            return trim((string) $request->input('logo'));
+        }
+
+        return $existingLogo;
     }
 }
