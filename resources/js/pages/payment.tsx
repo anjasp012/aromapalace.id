@@ -949,9 +949,6 @@ function PaymentContent({ order }: PaymentProps) {
                         {isQris && (
                             <div className="bg-card/70 backdrop-blur-xs border border-border/80 rounded-2xl p-6 sm:p-7 shadow-none text-center space-y-4">
                                 <div className="space-y-1">
-                                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300 text-xs font-bold">
-                                        <span>{isEn ? 'Aroma Palace Official QRIS' : 'QRIS Resmi Aroma Palace'}</span>
-                                    </div>
                                     <p className="text-xs text-muted-foreground">
                                         {isEn ? 'Scan using BCA Mobile, Livin, GoPay, OVO, Dana, ShopeePay' : 'Scan dengan BCA Mobile, Livin, GoPay, OVO, Dana, ShopeePay'}
                                     </p>

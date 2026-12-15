@@ -17,6 +17,7 @@ import {
     X,
     RotateCcw,
     FileSpreadsheet,
+    Download,
 } from 'lucide-react';
 import ProductImportModal from './ProductImportModal';
 import {
@@ -439,6 +440,28 @@ export default function AdminProductsIndex({
                                     <span>Reset</span>
                                 </Button>
                             )}
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                asChild
+                                className="h-9 cursor-pointer gap-1.5"
+                            >
+                                <a
+                                    href={`/manajemen-produk/export?${new URLSearchParams(
+                                        Object.entries({
+                                            search: search || '',
+                                            category_id: filters.category_id && filters.category_id !== 'all' ? String(filters.category_id) : '',
+                                            brand_id: filters.brand_id && filters.brand_id !== 'all' ? String(filters.brand_id) : '',
+                                            status: filters.status && filters.status !== 'all' ? filters.status : '',
+                                        }).filter(([, v]) => v !== '')
+                                    ).toString()}`}
+                                >
+                                    <Download className="size-4" />
+                                    <span>Export Excel</span>
+                                </a>
+                            </Button>
 
                             <Button
                                 type="button"

@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProductController extends Controller
 {
@@ -429,6 +430,136 @@ class ProductController extends Controller
 
         return redirect()->route('admin.products.index')
             ->with('success', "Produk \"{$validated['name']}\" beserta variannya berhasil ditambahkan!");
+    }
+
+    /**
+     * Export products and their variants to a UTF-8 CSV file (Excel-compatible).
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $search = trim((string) $request->query('search', ''));
+        $categoryId = $request->query('category_id');
+        $brandId = $request->query('brand_id');
+        $statusFilter = (string) $request->query('status', 'all');
+
+        if ($statusFilter === 'trashed' || $statusFilter === 'sampah') {
+            $query = Product::onlyTrashed()->with([
+                'categories',
+                'brand',
+                'variants' => fn ($vq) => $vq->withTrashed(),
+            ])->latest('deleted_at');
+        } else {
+            $query = Product::with(['categories', 'brand', 'variants'])->latest('id');
+
+            if ($statusFilter === 'draft') {
+                $query->where('is_draft', true);
+            } elseif ($statusFilter === 'published') {
+                $query->where('is_draft', false);
+            }
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('slug', 'like', "%{$search}%")
+                    ->orWhereHas('variants', function ($vq) use ($search): void {
+                        $vq->where('sku', 'like', "%{$search}%")
+                            ->orWhere('name', 'like', "%{$search}%")
+                            ->orWhere('volume', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('brand', function ($bq) use ($search): void {
+                        $bq->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($categoryId !== null && $categoryId !== '' && $categoryId !== 'all') {
+            $query->whereHas('categories', fn ($q) => $q->where('categories.id', (int) $categoryId));
+        }
+
+        if ($brandId !== null && $brandId !== '' && $brandId !== 'all') {
+            $query->where('brand_id', (int) $brandId);
+        }
+
+        $filename = 'export_produk_'.now()->format('Y-m-d_His').'.csv';
+
+        return response()->streamDownload(function () use ($query): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            // UTF-8 BOM so Microsoft Excel opens Indonesian characters cleanly
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'ID Produk',
+                'Nama Produk',
+                'Brand',
+                'Kategori',
+                'Varian',
+                'Volume (ml)',
+                'SKU',
+                'Stok',
+                'Harga',
+                'Harga Asli / Coret',
+                'Diskon (%)',
+                'Promo BOGO',
+                'Special Offers',
+                'Best Sellers',
+                'New Arrivals',
+                'Status',
+                'Slug',
+            ]);
+
+            $query->chunk(200, function ($products) use ($handle): void {
+                foreach ($products as $product) {
+                    $brandName = $product->brand?->name ?? '';
+                    $categoryNames = $product->categories->pluck('name')->implode(', ');
+                    $statusText = $product->trashed()
+                        ? 'Sampah'
+                        : ($product->is_draft ? 'Draft' : 'Published');
+
+                    $variants = $product->variants->isEmpty() ? collect([null]) : $product->variants;
+
+                    foreach ($variants as $variant) {
+                        $price = $variant?->price;
+                        $originalPrice = $variant?->original_price;
+                        $discountPercent = 0;
+
+                        if ($originalPrice !== null && $price !== null && $originalPrice > $price && $originalPrice > 0) {
+                            $discountPercent = (int) round((($originalPrice - $price) / $originalPrice) * 100);
+                        } elseif ($variant?->discount_percent) {
+                            $discountPercent = (int) $variant->discount_percent;
+                        }
+
+                        fputcsv($handle, [
+                            $product->id,
+                            $product->name,
+                            $brandName,
+                            $categoryNames,
+                            $variant?->name ?? '',
+                            $variant?->volume ?? '',
+                            $variant?->sku ?? '',
+                            $variant?->stock ?? '',
+                            $price ?? '',
+                            $originalPrice ?? '',
+                            $discountPercent,
+                            $product->is_bogo ? 'Ya' : 'Tidak',
+                            $product->is_special_offers ? 'Ya' : 'Tidak',
+                            $product->is_best_sellers ? 'Ya' : 'Tidak',
+                            $product->is_new_arrivals ? 'Ya' : 'Tidak',
+                            $statusText,
+                            $product->slug,
+                        ]);
+                    }
+                }
+            });
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     /**

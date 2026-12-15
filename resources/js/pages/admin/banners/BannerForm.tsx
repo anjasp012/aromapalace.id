@@ -738,6 +738,22 @@ export default function BannerForm({
                     </CardContent>
                 </Card>
             )}
+
+            {/* Bottom Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2">
+                <Button variant="outline" size="sm" asChild>
+                    <Link href="/manajemen-banner">Batal</Link>
+                </Button>
+                <Button
+                    type="submit"
+                    size="sm"
+                    disabled={processing}
+                    className="cursor-pointer bg-[#4A070B] hover:bg-[#360407] text-white"
+                >
+                    <Save className="size-4 mr-1.5" />
+                    <span>{processing ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan Promosi'}</span>
+                </Button>
+            </div>
         </form>
     );
 }
