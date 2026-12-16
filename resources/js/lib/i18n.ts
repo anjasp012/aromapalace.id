@@ -1046,8 +1046,15 @@ export function useTranslation() {
         return (props?.locale === 'en' ? 'en' : 'id') as Locale;
     });
 
-    // Keep state in sync if Inertia page prop updates
+    // Keep state in sync if Inertia page prop updates, without letting stale prefetched props override localStorage
     useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const stored = localStorage.getItem('aromapalace_locale');
+            if (stored === 'id' || stored === 'en') {
+                setLocaleState(stored as Locale);
+                return;
+            }
+        }
         if (props?.locale && (props.locale === 'id' || props.locale === 'en')) {
             setLocaleState(props.locale as Locale);
             if (typeof window !== 'undefined') {
@@ -1088,6 +1095,11 @@ export function useTranslation() {
             localStorage.setItem('aromapalace_locale', newLocale);
             document.cookie = `locale=${newLocale};path=/;max-age=31536000;SameSite=Lax`;
             window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT, { detail: newLocale }));
+        }
+
+        // Clear any prefetched/cached Inertia pages carrying the previous locale prop
+        if (typeof (router as any).flushAll === 'function') {
+            (router as any).flushAll();
         }
 
         router.post('/locale', { locale: newLocale }, {

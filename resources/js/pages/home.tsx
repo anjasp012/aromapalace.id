@@ -370,20 +370,36 @@ export default function Home({
                                                         {/* 4 Feature Points with subtle glass border */}
                                                         <div className="mt-8 sm:mt-12 pt-6 border-t border-border/70 grid grid-cols-2 lg:grid-cols-4 gap-4">
                                                             <div>
-                                                                <p className="text-xs font-semibold text-foreground">Gratis Ongkir</p>
-                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">Min. Rp 500rb</p>
+                                                                <p className="text-xs font-semibold text-foreground">
+                                                                    {isEn ? 'Free Shipping' : 'Gratis Ongkir'}
+                                                                </p>
+                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">
+                                                                    {isEn ? 'Min. Rp 500k' : 'Min. Rp 500rb'}
+                                                                </p>
                                                             </div>
                                                             <div>
-                                                                <p className="text-xs font-semibold text-foreground">Pembayaran Aman</p>
-                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">100% Terenkripsi</p>
+                                                                <p className="text-xs font-semibold text-foreground">
+                                                                    {isEn ? 'Secure Payment' : 'Pembayaran Aman'}
+                                                                </p>
+                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">
+                                                                    {isEn ? '100% Encrypted' : '100% Terenkripsi'}
+                                                                </p>
                                                             </div>
                                                             <div>
-                                                                <p className="text-xs font-semibold text-foreground">Layanan 24/7</p>
-                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">Bantuan Ramah</p>
+                                                                <p className="text-xs font-semibold text-foreground">
+                                                                    {isEn ? '24/7 Support' : 'Layanan 24/7'}
+                                                                </p>
+                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">
+                                                                    {isEn ? 'Friendly Help' : 'Bantuan Ramah'}
+                                                                </p>
                                                             </div>
                                                             <div>
-                                                                <p className="text-xs font-semibold text-foreground">Garansi Retur</p>
-                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">100% Original</p>
+                                                                <p className="text-xs font-semibold text-foreground">
+                                                                    {isEn ? 'Return Warranty' : 'Garansi Retur'}
+                                                                </p>
+                                                                <p className="text-[10px] md:text-[11px] text-muted-foreground">
+                                                                    {isEn ? '100% Authentic' : '100% Original'}
+                                                                </p>
                                                             </div>
                                                         </div>
                                                     </div>
