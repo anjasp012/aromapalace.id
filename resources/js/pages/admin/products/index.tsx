@@ -18,6 +18,8 @@ import {
     RotateCcw,
     FileSpreadsheet,
     Download,
+    Check,
+    Loader2,
 } from 'lucide-react';
 import ProductImportModal from './ProductImportModal';
 import {
@@ -154,6 +156,119 @@ export default function AdminProductsIndex({
     const [isForceDeleting, setIsForceDeleting] = useState(false);
     const [restoringId, setRestoringId] = useState<number | null>(null);
     const [importModalOpen, setImportModalOpen] = useState(false);
+
+    const [inlineDrafts, setInlineDrafts] = useState<Record<number, { price: string; stock: string }>>({});
+    const [savingVariantIds, setSavingVariantIds] = useState<Record<number, boolean>>({});
+    const [savedVariantIds, setSavedVariantIds] = useState<Record<number, boolean>>({});
+    const [errorVariantIds, setErrorVariantIds] = useState<Record<number, boolean>>({});
+    const [variantOverrides, setVariantOverrides] = useState<Record<number, { price: number; stock: number; discount_percent?: number | null }>>({});
+    const autosaveTimersRef = React.useRef<Record<number, number>>({});
+
+    const getCsrfToken = (): string => {
+        const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
+        if (match) {
+            return decodeURIComponent(match[1]);
+        }
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta?.getAttribute('content') || '';
+    };
+
+    const saveVariantInline = async (productId: number, variant: ProductVariantItem, nextPriceRaw: string, nextStockRaw: string) => {
+        const parsedPrice = Math.max(0, Number.parseInt(nextPriceRaw || '0', 10) || 0);
+        const parsedStock = Math.max(0, Number.parseInt(nextStockRaw || '0', 10) || 0);
+
+        const currentBase = variantOverrides[variant.id] ?? {
+            price: variant.price,
+            stock: variant.stock,
+        };
+
+        if (parsedPrice === currentBase.price && parsedStock === currentBase.stock) {
+            return;
+        }
+
+        setSavingVariantIds((prev) => ({ ...prev, [variant.id]: true }));
+        setErrorVariantIds((prev) => ({ ...prev, [variant.id]: false }));
+
+        try {
+            const response = await fetch(`/manajemen-produk/${productId}/variants/${variant.id}/inline`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-XSRF-TOKEN': getCsrfToken(),
+                },
+                body: JSON.stringify({
+                    price: parsedPrice,
+                    stock: parsedStock,
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error('Gagal menyimpan');
+            }
+
+            const json = await response.json();
+            if (json?.variant) {
+                setVariantOverrides((prev) => ({
+                    ...prev,
+                    [variant.id]: {
+                        price: json.variant.price,
+                        stock: json.variant.stock,
+                        discount_percent: json.variant.discount_percent,
+                    },
+                }));
+            }
+
+            setSavedVariantIds((prev) => ({ ...prev, [variant.id]: true }));
+            window.setTimeout(() => {
+                setSavedVariantIds((prev) => ({ ...prev, [variant.id]: false }));
+            }, 1800);
+        } catch {
+            setErrorVariantIds((prev) => ({ ...prev, [variant.id]: true }));
+        } finally {
+            setSavingVariantIds((prev) => ({ ...prev, [variant.id]: false }));
+        }
+    };
+
+    const handleInlineFieldChange = (
+        productId: number,
+        variant: ProductVariantItem,
+        field: 'price' | 'stock',
+        value: string
+    ) => {
+        const sanitized = value.replace(/[^\d]/g, '');
+        const current = inlineDrafts[variant.id] ?? {
+            price: String(variantOverrides[variant.id]?.price ?? variant.price),
+            stock: String(variantOverrides[variant.id]?.stock ?? variant.stock),
+        };
+        const updated = {
+            ...current,
+            [field]: sanitized,
+        };
+
+        setInlineDrafts((prev) => ({
+            ...prev,
+            [variant.id]: updated,
+        }));
+
+        if (autosaveTimersRef.current[variant.id]) {
+            window.clearTimeout(autosaveTimersRef.current[variant.id]);
+        }
+
+        autosaveTimersRef.current[variant.id] = window.setTimeout(() => {
+            saveVariantInline(productId, variant, updated.price, updated.stock);
+        }, 600);
+    };
+
+    const handleInlineBlurOrEnter = (productId: number, variant: ProductVariantItem) => {
+        if (autosaveTimersRef.current[variant.id]) {
+            window.clearTimeout(autosaveTimersRef.current[variant.id]);
+            delete autosaveTimersRef.current[variant.id];
+        }
+        const current = inlineDrafts[variant.id];
+        if (!current) return;
+        saveVariantInline(productId, variant, current.price, current.stock);
+    };
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -494,8 +609,7 @@ export default function AdminProductsIndex({
                                     <th className="h-10 px-4 text-left font-medium">Brand</th>
                                     <th className="h-10 px-4 text-left font-medium">Kategori</th>
                                     <th className="h-10 px-4 text-left font-medium">Label Produk</th>
-                                    <th className="h-10 px-4 text-left font-medium">Varian &amp; Harga</th>
-                                    <th className="h-10 px-4 text-center font-medium">Total Stok</th>
+                                    <th className="h-10 px-4 text-left font-medium min-w-[320px]">Varian, Harga &amp; Stok</th>
                                     <th className="h-10 px-4 text-center font-medium">Draft</th>
                                     <th className="h-10 px-4 text-right font-medium">Aksi</th>
                                 </tr>
@@ -615,64 +729,125 @@ export default function AdminProductsIndex({
                                         </td>
 
                                         <td className="p-4 align-middle">
-                                            <div className="space-y-1.5 max-w-sm">
-                                                {product.variants.map((v) => (
-                                                    <div
-                                                        key={v.id}
-                                                        className="p-1.5 rounded-md border bg-muted/30 flex items-center justify-between gap-2 text-xs"
-                                                    >
-                                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                                            {v.name && v.name !== '-' && v.name.toLowerCase() !== formatVolume(v.volume).toLowerCase() && (
-                                                                <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-semibold">
-                                                                    {v.name}
-                                                                </Badge>
-                                                            )}
-                                                            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                                                                {formatVolume(v.volume)}
+                                            {(() => {
+                                                const computedTotalStock = product.variants.reduce(
+                                                    (sum, v) => sum + (variantOverrides[v.id]?.stock ?? v.stock),
+                                                    0
+                                                );
+
+                                                return (
+                                                    <div className="space-y-1.5 min-w-[300px] max-w-md">
+                                                        {product.variants.map((v) => {
+                                                            const effectivePrice = variantOverrides[v.id]?.price ?? v.price;
+                                                            const effectiveStock = variantOverrides[v.id]?.stock ?? v.stock;
+                                                            const effectiveDiscount =
+                                                                variantOverrides[v.id]?.discount_percent !== undefined
+                                                                    ? variantOverrides[v.id]?.discount_percent
+                                                                    : v.discount_percent;
+                                                            const draft = inlineDrafts[v.id] ?? {
+                                                                price: String(effectivePrice),
+                                                                stock: String(effectiveStock),
+                                                            };
+                                                            const isSaving = Boolean(savingVariantIds[v.id]);
+                                                            const isSaved = Boolean(savedVariantIds[v.id]);
+                                                            const isError = Boolean(errorVariantIds[v.id]);
+
+                                                            return (
+                                                                <div
+                                                                    key={v.id}
+                                                                    className="p-2 rounded-md border bg-muted/30 flex items-center justify-between gap-2 text-xs"
+                                                                >
+                                                                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                                                        {v.name && v.name !== '-' && v.name.toLowerCase() !== formatVolume(v.volume).toLowerCase() && (
+                                                                            <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-semibold">
+                                                                                {v.name}
+                                                                            </Badge>
+                                                                        )}
+                                                                        <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                                                                            {formatVolume(v.volume)}
+                                                                        </Badge>
+                                                                        {effectiveDiscount ? (
+                                                                            <Badge variant="destructive" className="px-1 py-0 text-[9px]">
+                                                                                -{effectiveDiscount}%
+                                                                            </Badge>
+                                                                        ) : null}
+                                                                    </div>
+
+                                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                                        <div className="flex items-center rounded border bg-background px-1.5 h-7">
+                                                                            <span className="text-[10px] text-muted-foreground mr-1">Rp</span>
+                                                                            <input
+                                                                                type="text"
+                                                                                inputMode="numeric"
+                                                                                disabled={product.is_deleted}
+                                                                                value={draft.price}
+                                                                                onChange={(e) =>
+                                                                                    handleInlineFieldChange(product.id, v, 'price', e.target.value)
+                                                                                }
+                                                                                onBlur={() => handleInlineBlurOrEnter(product.id, v)}
+                                                                                onKeyDown={(e) => {
+                                                                                    if (e.key === 'Enter') {
+                                                                                        e.currentTarget.blur();
+                                                                                    }
+                                                                                }}
+                                                                                aria-label="Harga varian"
+                                                                                className="w-20 text-[11px] font-medium bg-transparent outline-none text-right tabular-nums disabled:opacity-60"
+                                                                            />
+                                                                        </div>
+
+                                                                        <div className="flex items-center rounded border bg-background px-1.5 h-7">
+                                                                            <input
+                                                                                type="text"
+                                                                                inputMode="numeric"
+                                                                                disabled={product.is_deleted}
+                                                                                value={draft.stock}
+                                                                                onChange={(e) =>
+                                                                                    handleInlineFieldChange(product.id, v, 'stock', e.target.value)
+                                                                                }
+                                                                                onBlur={() => handleInlineBlurOrEnter(product.id, v)}
+                                                                                onKeyDown={(e) => {
+                                                                                    if (e.key === 'Enter') {
+                                                                                        e.currentTarget.blur();
+                                                                                    }
+                                                                                }}
+                                                                                aria-label="Stok varian"
+                                                                                className={`w-12 text-[11px] font-medium bg-transparent outline-none text-right tabular-nums disabled:opacity-60 ${
+                                                                                    effectiveStock <= 0
+                                                                                        ? 'text-destructive'
+                                                                                        : effectiveStock <= 10
+                                                                                            ? 'text-amber-600'
+                                                                                            : 'text-foreground'
+                                                                                }`}
+                                                                            />
+                                                                            <span className="text-[10px] text-muted-foreground ml-1">unit</span>
+                                                                        </div>
+
+                                                                        <div className="w-4 flex items-center justify-center">
+                                                                            {isSaving ? (
+                                                                                <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                                                                            ) : isSaved ? (
+                                                                                <Check className="size-3.5 text-emerald-600" />
+                                                                            ) : isError ? (
+                                                                                <AlertTriangle className="size-3.5 text-destructive" title="Gagal menyimpan" />
+                                                                            ) : null}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+
+                                                        <div className="flex items-center justify-between pt-0.5 text-[11px] text-muted-foreground">
+                                                            <span>Total Stok:</span>
+                                                            <Badge
+                                                                variant={computedTotalStock <= 0 ? 'destructive' : computedTotalStock <= 10 ? 'outline' : 'secondary'}
+                                                                className={`text-[10px] py-0 h-4 ${computedTotalStock > 10 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : ''}`}
+                                                            >
+                                                                {computedTotalStock <= 0 ? 'Habis' : `${computedTotalStock} unit`}
                                                             </Badge>
-                                                            <span className={v.discount_percent ? "font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 px-1 py-0.2 rounded" : "font-medium"}>
-                                                                {v.price_formatted}
-                                                            </span>
-                                                            {v.discount_percent && (
-                                                                <Badge variant="destructive" className="px-1 py-0 text-[9px]">
-                                                                    -{v.discount_percent}%
-                                                                </Badge>
-                                                            )}
                                                         </div>
-
-                                                        <button
-                                                            type="button"
-                                                            disabled={product.is_deleted}
-                                                            onClick={() => {
-                                                                setQuickStockTarget({
-                                                                    productId: product.id,
-                                                                    productName: product.name,
-                                                                    variant: v,
-                                                                });
-                                                                setNewStockValue(v.stock);
-                                                            }}
-                                                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${product.is_deleted ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${v.stock <= 0
-                                                                    ? 'bg-destructive/10 text-destructive border-destructive/20'
-                                                                    : v.stock <= 10
-                                                                        ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                                                        : 'bg-muted text-muted-foreground'
-                                                                }`}
-                                                            title={product.is_deleted ? "Produk di sampah" : "Klik untuk ubah stok"}
-                                                        >
-                                                            {v.stock} unit
-                                                        </button>
                                                     </div>
-                                                ))}
-                                            </div>
-                                        </td>
-
-                                        <td className="p-4 whitespace-nowrap align-middle text-center">
-                                            <Badge
-                                                variant={product.total_stock <= 0 ? 'destructive' : product.total_stock <= 10 ? 'outline' : 'secondary'}
-                                                className={product.total_stock > 10 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : ''}
-                                            >
-                                                {product.total_stock <= 0 ? 'Habis' : `${product.total_stock} unit`}
-                                            </Badge>
+                                                );
+                                            })()}
                                         </td>
 
                                         <td className="p-4 align-middle whitespace-nowrap text-center text-xs font-semibold">

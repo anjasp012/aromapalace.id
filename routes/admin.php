@@ -76,6 +76,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::delete('/manajemen-produk/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
 
     Route::patch('/manajemen-produk/{product}/variants/{variant}/stock', [ProductController::class, 'updateVariantStock'])->name('products.variants.update-stock');
+    Route::patch('/manajemen-produk/{product}/variants/{variant}/inline', [ProductController::class, 'inlineUpdateVariant'])->name('products.variants.inline');
     Route::delete('/manajemen-produk/{product}/variants/{variant}', [ProductController::class, 'destroyVariant'])->name('products.variants.destroy');
 
     // Category Management

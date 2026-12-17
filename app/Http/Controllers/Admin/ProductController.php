@@ -1075,6 +1075,48 @@ class ProductController extends Controller
     }
 
     /**
+     * Inline autosave for a variant's price and stock from the products table.
+     */
+    public function inlineUpdateVariant(Request $request, Product $product, ProductVariant $variant): JsonResponse
+    {
+        abort_if((int) $variant->product_id !== (int) $product->id, 404);
+
+        $validated = $request->validate([
+            'price' => ['required', 'integer', 'min:0'],
+            'stock' => ['required', 'integer', 'min:0'],
+        ]);
+
+        $price = (int) $validated['price'];
+        $stock = (int) $validated['stock'];
+
+        $discountPercent = null;
+        if ($variant->original_price !== null && $variant->original_price > $price && $variant->original_price > 0) {
+            $discountPercent = (int) round((($variant->original_price - $price) / $variant->original_price) * 100);
+        }
+
+        $variant->update([
+            'price' => $price,
+            'discount_percent' => $discountPercent,
+            'stock' => $stock,
+        ]);
+
+        $totalStock = (int) $product->variants()->sum('stock');
+
+        return response()->json([
+            'success' => true,
+            'variant' => [
+                'id' => $variant->id,
+                'price' => $variant->price,
+                'price_formatted' => 'Rp '.number_format($variant->price, 0, ',', '.'),
+                'discount_percent' => $variant->discount_percent,
+                'stock' => $variant->stock,
+                'in_stock' => $variant->stock > 0,
+            ],
+            'total_stock' => $totalStock,
+        ]);
+    }
+
+    /**
      * Delete a single variant.
      */
     public function destroyVariant(Product $product, ProductVariant $variant): RedirectResponse
