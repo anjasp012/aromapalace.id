@@ -161,7 +161,9 @@ export default function AdminProductsIndex({
     const [savingVariantIds, setSavingVariantIds] = useState<Record<number, boolean>>({});
     const [savedVariantIds, setSavedVariantIds] = useState<Record<number, boolean>>({});
     const [errorVariantIds, setErrorVariantIds] = useState<Record<number, boolean>>({});
-    const [variantOverrides, setVariantOverrides] = useState<Record<number, { price: number; stock: number; discount_percent?: number | null }>>({});
+    const [variantOverrides, setVariantOverrides] = useState<
+        Record<number, { price: number; original_price?: number | null; stock: number; discount_percent?: number | null }>
+    >({});
     const autosaveTimersRef = React.useRef<Record<number, number>>({});
 
     const getCsrfToken = (): string => {
@@ -183,9 +185,10 @@ export default function AdminProductsIndex({
         const parsedPrice = Math.max(0, Number.parseInt(nextPriceRaw.replace(/[^\d]/g, '') || '0', 10) || 0);
         const parsedStock = Math.max(0, Number.parseInt(nextStockRaw.replace(/[^\d]/g, '') || '0', 10) || 0);
 
-        const currentBase = variantOverrides[variant.id] ?? {
-            price: variant.price,
-            stock: variant.stock,
+        const override = variantOverrides[variant.id];
+        const currentBase = {
+            price: override?.original_price ?? override?.price ?? variant.original_price ?? variant.price,
+            stock: override?.stock ?? variant.stock,
         };
 
         if (parsedPrice === currentBase.price && parsedStock === currentBase.stock) {
@@ -219,6 +222,7 @@ export default function AdminProductsIndex({
                     ...prev,
                     [variant.id]: {
                         price: json.variant.price,
+                        original_price: json.variant.original_price,
                         stock: json.variant.stock,
                         discount_percent: json.variant.discount_percent,
                     },
@@ -245,7 +249,12 @@ export default function AdminProductsIndex({
         const sanitized = value.replace(/[^\d]/g, '');
         const formattedValue = field === 'price' ? formatRupiahInput(sanitized) : sanitized;
         const current = inlineDrafts[variant.id] ?? {
-            price: formatRupiahInput(variantOverrides[variant.id]?.price ?? variant.price),
+            price: formatRupiahInput(
+                variantOverrides[variant.id]?.original_price ??
+                    variantOverrides[variant.id]?.price ??
+                    variant.original_price ??
+                    variant.price
+            ),
             stock: String(variantOverrides[variant.id]?.stock ?? variant.stock),
         };
         const updated = {
@@ -745,7 +754,11 @@ export default function AdminProductsIndex({
                                                 return (
                                                     <div className="space-y-1.5 min-w-[300px] max-w-md">
                                                         {product.variants.map((v) => {
-                                                            const effectivePrice = variantOverrides[v.id]?.price ?? v.price;
+                                                            const effectivePrice =
+                                                                variantOverrides[v.id]?.original_price ??
+                                                                variantOverrides[v.id]?.price ??
+                                                                v.original_price ??
+                                                                v.price;
                                                             const effectiveStock = variantOverrides[v.id]?.stock ?? v.stock;
                                                             const effectiveDiscount =
                                                                 variantOverrides[v.id]?.discount_percent !== undefined

@@ -1086,15 +1086,21 @@ class ProductController extends Controller
             'stock' => ['required', 'integer', 'min:0'],
         ]);
 
-        $price = (int) $validated['price'];
+        $normalPrice = (int) $validated['price'];
         $stock = (int) $validated['stock'];
 
-        $discountPercent = null;
-        if ($variant->original_price !== null && $variant->original_price > $price && $variant->original_price > 0) {
-            $discountPercent = (int) round((($variant->original_price - $price) / $variant->original_price) * 100);
+        if ($variant->discount_percent !== null && $variant->discount_percent > 0) {
+            $originalPrice = $normalPrice;
+            $price = (int) round($normalPrice * (1 - ($variant->discount_percent / 100)));
+            $discountPercent = (int) $variant->discount_percent;
+        } else {
+            $originalPrice = null;
+            $price = $normalPrice;
+            $discountPercent = null;
         }
 
         $variant->update([
+            'original_price' => $originalPrice,
             'price' => $price,
             'discount_percent' => $discountPercent,
             'stock' => $stock,
@@ -1108,6 +1114,10 @@ class ProductController extends Controller
                 'id' => $variant->id,
                 'price' => $variant->price,
                 'price_formatted' => 'Rp '.number_format($variant->price, 0, ',', '.'),
+                'original_price' => $variant->original_price,
+                'original_price_formatted' => $variant->original_price !== null
+                    ? 'Rp '.number_format($variant->original_price, 0, ',', '.')
+                    : null,
                 'discount_percent' => $variant->discount_percent,
                 'stock' => $variant->stock,
                 'in_stock' => $variant->stock > 0,
