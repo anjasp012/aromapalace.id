@@ -1256,11 +1256,11 @@ export default function AdminProductEdit({
                                                 </label>
                                                 <Input
                                                     id={`field-variant-${idx}-price`}
-                                                    type="number"
-                                                    min={0}
-                                                    placeholder="cth: 1500000"
-                                                    value={variant.price}
-                                                    onChange={(e) => handleVariantChange(idx, 'price', e.target.value)}
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    placeholder="cth: 1.500.000"
+                                                    value={variant.price !== '' && variant.price !== null && variant.price !== undefined ? Number(variant.price).toLocaleString('id-ID') : ''}
+                                                    onChange={(e) => handleVariantChange(idx, 'price', e.target.value.replace(/[^\d]/g, ''))}
                                                     className={cn(
                                                         "h-8 text-xs font-semibold",
                                                         priceErr && "border-destructive focus-visible:ring-destructive/30 bg-destructive/5"
@@ -1290,11 +1290,11 @@ export default function AdminProductEdit({
                                             <div className="space-y-1">
                                                 <label className="font-medium text-foreground">Harga Diskon (Rp)</label>
                                                 <Input
-                                                    type="number"
-                                                    min={0}
-                                                    placeholder="cth: 1275000 (otomatis)"
-                                                    value={variant.discount_price ?? ''}
-                                                    onChange={(e) => handleVariantChange(idx, 'discount_price', e.target.value)}
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    placeholder="cth: 1.275.000 (otomatis)"
+                                                    value={variant.discount_price !== '' && variant.discount_price !== null && variant.discount_price !== undefined ? Number(variant.discount_price).toLocaleString('id-ID') : ''}
+                                                    onChange={(e) => handleVariantChange(idx, 'discount_price', e.target.value.replace(/[^\d]/g, ''))}
                                                     className="h-8 text-xs font-medium text-emerald-600 dark:text-emerald-400"
                                                 />
                                             </div>
