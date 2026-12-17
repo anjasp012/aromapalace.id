@@ -173,9 +173,15 @@ export default function AdminProductsIndex({
         return meta?.getAttribute('content') || '';
     };
 
+    const formatRupiahInput = (value: string | number): string => {
+        const digits = String(value).replace(/[^\d]/g, '');
+        if (!digits) return '';
+        return Number.parseInt(digits, 10).toLocaleString('id-ID');
+    };
+
     const saveVariantInline = async (productId: number, variant: ProductVariantItem, nextPriceRaw: string, nextStockRaw: string) => {
-        const parsedPrice = Math.max(0, Number.parseInt(nextPriceRaw || '0', 10) || 0);
-        const parsedStock = Math.max(0, Number.parseInt(nextStockRaw || '0', 10) || 0);
+        const parsedPrice = Math.max(0, Number.parseInt(nextPriceRaw.replace(/[^\d]/g, '') || '0', 10) || 0);
+        const parsedStock = Math.max(0, Number.parseInt(nextStockRaw.replace(/[^\d]/g, '') || '0', 10) || 0);
 
         const currentBase = variantOverrides[variant.id] ?? {
             price: variant.price,
@@ -237,13 +243,14 @@ export default function AdminProductsIndex({
         value: string
     ) => {
         const sanitized = value.replace(/[^\d]/g, '');
+        const formattedValue = field === 'price' ? formatRupiahInput(sanitized) : sanitized;
         const current = inlineDrafts[variant.id] ?? {
-            price: String(variantOverrides[variant.id]?.price ?? variant.price),
+            price: formatRupiahInput(variantOverrides[variant.id]?.price ?? variant.price),
             stock: String(variantOverrides[variant.id]?.stock ?? variant.stock),
         };
         const updated = {
             ...current,
-            [field]: sanitized,
+            [field]: formattedValue,
         };
 
         setInlineDrafts((prev) => ({
@@ -745,7 +752,7 @@ export default function AdminProductsIndex({
                                                                     ? variantOverrides[v.id]?.discount_percent
                                                                     : v.discount_percent;
                                                             const draft = inlineDrafts[v.id] ?? {
-                                                                price: String(effectivePrice),
+                                                                price: formatRupiahInput(effectivePrice),
                                                                 stock: String(effectiveStock),
                                                             };
                                                             const isSaving = Boolean(savingVariantIds[v.id]);
