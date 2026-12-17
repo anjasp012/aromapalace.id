@@ -835,16 +835,6 @@ export default function AdminProductsIndex({
                                                                 </div>
                                                             );
                                                         })}
-
-                                                        <div className="flex items-center justify-between pt-0.5 text-[11px] text-muted-foreground">
-                                                            <span>Total Stok:</span>
-                                                            <Badge
-                                                                variant={computedTotalStock <= 0 ? 'destructive' : computedTotalStock <= 10 ? 'outline' : 'secondary'}
-                                                                className={`text-[10px] py-0 h-4 ${computedTotalStock > 10 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : ''}`}
-                                                            >
-                                                                {computedTotalStock <= 0 ? 'Habis' : `${computedTotalStock} unit`}
-                                                            </Badge>
-                                                        </div>
                                                     </div>
                                                 );
                                             })()}
@@ -883,10 +873,16 @@ export default function AdminProductsIndex({
                                                 </div>
                                             ) : (
                                                 <div className="flex items-center justify-end gap-1">
-                                                    <Button variant="outline" size="sm" asChild className="h-8">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        asChild
+                                                        className="size-8 cursor-pointer"
+                                                        title="Edit Produk"
+                                                    >
                                                         <Link href={`/manajemen-produk/${product.id}/edit`}>
-                                                            <Edit3 className="size-3.5 mr-1" />
-                                                            <span>Edit</span>
+                                                            <Edit3 className="size-3.5" />
+                                                            <span className="sr-only">Edit Produk</span>
                                                         </Link>
                                                     </Button>
 
