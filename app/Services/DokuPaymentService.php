@@ -50,6 +50,10 @@ class DokuPaymentService
                 ['payment_type' => 'cstore', 'bank_code' => 'ALFAMART', 'display_name' => 'Alfamart', 'logo_url' => null],
                 ['payment_type' => 'cstore', 'bank_code' => 'INDOMARET', 'display_name' => 'Indomaret', 'logo_url' => null],
                 ['payment_type' => 'cc', 'bank_code' => 'CREDIT_CARD', 'display_name' => 'Kartu Kredit / Debit (Visa / Mastercard / JCB)', 'logo_url' => null],
+                ['payment_type' => 'ewallet', 'bank_code' => 'OVO', 'display_name' => 'OVO (DOKU)', 'logo_url' => null],
+                ['payment_type' => 'ewallet', 'bank_code' => 'DANA', 'display_name' => 'DANA (DOKU)', 'logo_url' => null],
+                ['payment_type' => 'ewallet', 'bank_code' => 'SHOPEEPAY', 'display_name' => 'ShopeePay (DOKU)', 'logo_url' => null],
+                ['payment_type' => 'ewallet', 'bank_code' => 'LINKAJA', 'display_name' => 'LinkAja (DOKU)', 'logo_url' => null],
             ],
         ];
     }
@@ -82,7 +86,12 @@ class DokuPaymentService
      */
     protected function resolveEndpoint(string $paymentType, ?string $channelCode): string
     {
-        if (strtoupper($paymentType) === 'CC' || strtoupper((string) $channelCode) === 'CREDIT_CARD' || strtoupper($paymentType) === 'QRIS') {
+        if (
+            strtoupper($paymentType) === 'CC'
+            || strtoupper((string) $channelCode) === 'CREDIT_CARD'
+            || strtoupper($paymentType) === 'QRIS'
+            || strtoupper($paymentType) === 'EWALLET'
+        ) {
             return '/checkout/v1/payment';
         }
 
@@ -134,9 +143,22 @@ class DokuPaymentService
 
         $isCc = strtoupper($paymentType) === 'CC' || strtoupper((string) $channelCode) === 'CREDIT_CARD';
         $isQris = strtoupper($paymentType) === 'QRIS';
+        $isEwallet = strtoupper($paymentType) === 'EWALLET';
         $isCstore = strtoupper($paymentType) === 'CSTORE' || in_array(strtoupper((string) $channelCode), ['ALFAMART', 'INDOMARET'], true);
 
-        if ($isCc || $isQris) {
+        if ($isCc || $isQris || $isEwallet) {
+            $methodType = match (true) {
+                $isQris => 'QRIS',
+                $isEwallet => match (strtoupper((string) $channelCode)) {
+                    'OVO' => 'EMONEY_OVO',
+                    'DANA' => 'EMONEY_DANA',
+                    'SHOPEEPAY' => 'EMONEY_SHOPEE_PAY',
+                    'LINKAJA' => 'EMONEY_LINKAJA',
+                    default => 'EMONEY_OVO',
+                },
+                default => 'CREDIT_CARD',
+            };
+
             $payload = [
                 'order' => [
                     'invoice_number' => $orderNumber,
@@ -144,7 +166,7 @@ class DokuPaymentService
                 ],
                 'payment' => [
                     'payment_due_date' => $expiryMinutes,
-                    'payment_method_types' => [$isQris ? 'QRIS' : 'CREDIT_CARD'],
+                    'payment_method_types' => [$methodType],
                 ],
                 'customer' => [
                     'name' => $customerName ?: 'Customer',
