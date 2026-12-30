@@ -230,10 +230,11 @@ class DokuPaymentService
                     'response' => $data,
                 ]);
 
-                $errorMsg = $data['error']['message']
+                $rawError = $data['error']['message']
                     ?? $data['message']
                     ?? ($data['error_messages'][0] ?? null)
                     ?? 'Gagal membuat transaksi pembayaran DOKU.';
+                $errorMsg = is_string($rawError) ? $rawError : (string) json_encode($rawError);
 
                 return [
                     'success' => false,
@@ -252,7 +253,7 @@ class DokuPaymentService
                 ?? ($data['response']['payment']['expired_date'] ?? ($data['virtual_account_info']['expired_date_utc'] ?? null))));
 
             $expiredAt = null;
-            if (! empty($rawExpiredAt)) {
+            if (! empty($rawExpiredAt) && is_scalar($rawExpiredAt)) {
                 $rawStr = (string) $rawExpiredAt;
                 if (preg_match('/^\d{14}$/', $rawStr) === 1) {
                     $expiredAt = \Carbon\Carbon::createFromFormat('YmdHis', $rawStr, 'Asia/Jakarta')?->toIso8601String();
