@@ -195,6 +195,7 @@ class DokuPaymentService
                     'billing_type' => 'FIX_BILL',
                     'expired_time' => $expiryMinutes,
                     'reusable_status' => false,
+                    'merchant_unique_reference' => $orderNumber,
                     'info1' => 'Aroma Palace',
                 ],
                 'customer' => [
