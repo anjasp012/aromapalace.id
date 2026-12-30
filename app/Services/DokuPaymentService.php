@@ -37,16 +37,16 @@ class DokuPaymentService
         return [
             'success' => true,
             'data' => [
-                ['code' => 'doku_va_bca', 'name' => 'BCA Virtual Account', 'type' => 'virtual_account', 'channel' => 'BCA'],
-                ['code' => 'doku_va_mandiri', 'name' => 'Mandiri Virtual Account', 'type' => 'virtual_account', 'channel' => 'MANDIRI'],
-                ['code' => 'doku_va_bni', 'name' => 'BNI Virtual Account', 'type' => 'virtual_account', 'channel' => 'BNI'],
-                ['code' => 'doku_va_bri', 'name' => 'BRI Virtual Account', 'type' => 'virtual_account', 'channel' => 'BRI'],
-                ['code' => 'doku_va_bsi', 'name' => 'BSI Virtual Account', 'type' => 'virtual_account', 'channel' => 'BSI'],
-                ['code' => 'doku_va_permata', 'name' => 'Permata Virtual Account', 'type' => 'virtual_account', 'channel' => 'PERMATA'],
-                ['code' => 'doku_va_danamon', 'name' => 'Danamon Virtual Account', 'type' => 'virtual_account', 'channel' => 'DANAMON'],
-                ['code' => 'doku_va_cimb', 'name' => 'CIMB Niaga Virtual Account', 'type' => 'virtual_account', 'channel' => 'CIMB'],
-                ['code' => 'doku_va_doku', 'name' => 'DOKU Virtual Account', 'type' => 'virtual_account', 'channel' => 'DOKU'],
-                ['code' => 'doku_qris', 'name' => 'QRIS (DOKU)', 'type' => 'qris', 'channel' => 'QRIS'],
+                ['payment_type' => 'va', 'bank_code' => 'BCA', 'display_name' => 'BCA Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'MANDIRI', 'display_name' => 'Mandiri Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'BNI', 'display_name' => 'BNI Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'BRI', 'display_name' => 'BRI Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'BSI', 'display_name' => 'BSI Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'PERMATA', 'display_name' => 'Permata Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'DANAMON', 'display_name' => 'Danamon Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'CIMB', 'display_name' => 'CIMB Niaga Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'va', 'bank_code' => 'DOKU', 'display_name' => 'DOKU Virtual Account', 'logo_url' => null],
+                ['payment_type' => 'qris', 'bank_code' => '', 'display_name' => 'QRIS (DOKU)', 'logo_url' => null],
             ],
         ];
     }

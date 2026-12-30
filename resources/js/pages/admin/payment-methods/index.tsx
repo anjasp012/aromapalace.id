@@ -665,7 +665,7 @@ export default function AdminPaymentMethodsIndex({
                     <DialogHeader>
                         <div className="flex items-center gap-2 text-[#4A070B] dark:text-[#E8D0BA] mb-1">
                             <RefreshCw className="size-5" />
-                            <DialogTitle className="text-lg font-bold">Sinkronisasi Gateway RajaOngkir</DialogTitle>
+                            <DialogTitle className="text-lg font-bold">Sinkronisasi Gateway DOKU</DialogTitle>
                         </div>
                         <DialogDescription className="text-xs">
                             Mengambil daftar kanal metode pembayaran resmi langsung dari RajaOngkir Payment API.
