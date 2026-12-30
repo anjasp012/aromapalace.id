@@ -82,12 +82,8 @@ class DokuPaymentService
      */
     protected function resolveEndpoint(string $paymentType, ?string $channelCode): string
     {
-        if (strtoupper($paymentType) === 'CC' || strtoupper((string) $channelCode) === 'CREDIT_CARD') {
+        if (strtoupper($paymentType) === 'CC' || strtoupper((string) $channelCode) === 'CREDIT_CARD' || strtoupper($paymentType) === 'QRIS') {
             return '/checkout/v1/payment';
-        }
-
-        if (strtoupper($paymentType) === 'QRIS') {
-            return '/qris/v2/payment-code';
         }
 
         $bank = strtoupper((string) $channelCode);
@@ -140,7 +136,7 @@ class DokuPaymentService
         $isQris = strtoupper($paymentType) === 'QRIS';
         $isCstore = strtoupper($paymentType) === 'CSTORE' || in_array(strtoupper((string) $channelCode), ['ALFAMART', 'INDOMARET'], true);
 
-        if ($isCc) {
+        if ($isCc || $isQris) {
             $payload = [
                 'order' => [
                     'invoice_number' => $orderNumber,
@@ -148,21 +144,7 @@ class DokuPaymentService
                 ],
                 'payment' => [
                     'payment_due_date' => $expiryMinutes,
-                    'payment_method_types' => ['CREDIT_CARD'],
-                ],
-                'customer' => [
-                    'name' => $customerName ?: 'Customer',
-                    'email' => $customerEmail ?: 'customer@aromapalace.id',
-                ],
-            ];
-        } elseif ($isQris) {
-            $payload = [
-                'order' => [
-                    'invoice_number' => $orderNumber,
-                    'amount' => (int) round($amount),
-                ],
-                'qris_info' => [
-                    'expired_time' => $expiryMinutes,
+                    'payment_method_types' => [$isQris ? 'QRIS' : 'CREDIT_CARD'],
                 ],
                 'customer' => [
                     'name' => $customerName ?: 'Customer',
