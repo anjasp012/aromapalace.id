@@ -433,23 +433,6 @@ export default function SettingsIndex({
                                     )}
                                 </div>
 
-                                {/* Callback URL */}
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-foreground">URL Webhook / Callback Notifikasi</label>
-                                    <Input
-                                        type="text"
-                                        value={data.rajaongkir_callback_url}
-                                        onChange={(e) => setData('rajaongkir_callback_url', e.target.value)}
-                                        placeholder="https://aromapalace.id/rajaongkir/callbackpayment"
-                                        className="h-10 text-xs font-mono"
-                                    />
-                                    <p className="text-[11px] text-muted-foreground">
-                                        Endpoint yang akan menerima webhook pembayaran sukses dari gateway.
-                                    </p>
-                                    {errors.rajaongkir_callback_url && (
-                                        <p className="text-xs text-destructive">{errors.rajaongkir_callback_url}</p>
-                                    )}
-                                </div>
                             </CardContent>
                         </Card>
                     </div>

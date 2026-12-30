@@ -725,6 +725,14 @@ class CheckoutController extends Controller
                     $resolvedType = 'qris';
                     $resolvedChannel = null;
                     $paymentChannel = 'QRIS Instant';
+                } elseif (str_contains($cleanMethod, 'credit_card') || str_ends_with($cleanMethod, '_cc') || $cleanMethod === 'cc') {
+                    $resolvedType = 'cc';
+                    $resolvedChannel = 'CREDIT_CARD';
+                    $paymentChannel = 'Kartu Kredit / Debit';
+                } elseif (str_contains($cleanMethod, 'alfamart') || str_contains($cleanMethod, 'indomaret') || str_contains($cleanMethod, 'cstore')) {
+                    $resolvedType = 'cstore';
+                    $resolvedChannel = str_contains($cleanMethod, 'indomaret') ? 'INDOMARET' : 'ALFAMART';
+                    $paymentChannel = $resolvedChannel === 'INDOMARET' ? 'Indomaret' : 'Alfamart';
                 } else {
                     $resolvedType = 'bank_transfer';
                     // Strip common VA prefixes/suffixes to get clean bank code

@@ -246,10 +246,20 @@ class DokuPaymentService
             $vaNumber = $data['virtual_account_info']['virtual_account_number']
                 ?? ($data['online_to_offline_info']['payment_code'] ?? null);
             $qrString = $data['qris_info']['qr_string'] ?? ($data['qr_code']['qr_string'] ?? ($data['payment']['qr_string'] ?? null));
-            $expiredAt = $data['virtual_account_info']['expired_date']
+            $rawExpiredAt = $data['virtual_account_info']['expired_date']
                 ?? ($data['online_to_offline_info']['expired_date']
                 ?? ($data['qris_info']['expired_date']
                 ?? ($data['response']['payment']['expired_date'] ?? ($data['virtual_account_info']['expired_date_utc'] ?? null))));
+
+            $expiredAt = null;
+            if (! empty($rawExpiredAt)) {
+                $rawStr = (string) $rawExpiredAt;
+                if (preg_match('/^\d{14}$/', $rawStr) === 1) {
+                    $expiredAt = \Carbon\Carbon::createFromFormat('YmdHis', $rawStr, 'Asia/Jakarta')?->toIso8601String();
+                } else {
+                    $expiredAt = $rawStr;
+                }
+            }
 
             return [
                 'success' => true,
