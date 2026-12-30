@@ -63,7 +63,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/webhooks/*',
             'api/device-tokens',
             'api/device-tokens/*',
-            'rajaongkir/*',
             'doku/callback',
         ]);
 
