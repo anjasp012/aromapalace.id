@@ -7,7 +7,6 @@ use App\Models\OrderItem;
 use App\Services\CatalogService;
 use App\Services\KurirAPIService;
 use App\Services\OrderService;
-use App\Services\RajaOngkirPaymentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -500,16 +499,7 @@ class OrderController extends Controller
             return back()->with('error', $isEn ? 'Paid orders or orders being processed cannot be cancelled.' : 'Pesanan yang sudah dibayar atau sedang diproses tidak dapat dibatalkan.');
         }
 
-        if (! $order->is_manual) {
-            $identifier = $order->payment_notes ?: ($order->payment_code ?: $order->order_number);
-            if (! empty($identifier)) {
-                try {
-                    app(RajaOngkirPaymentService::class)->cancelPayment($identifier, $order->order_number);
-                } catch (\Throwable $e) {
-                    Log::warning("Failed to cancel payment gateway transaction for order #{$order->order_number}: ".$e->getMessage());
-                }
-            }
-        }
+        // DOKU Direct API VA/QRIS expires automatically; no RajaOngkir cancel call needed.
 
         $cancelled = app(OrderService::class)->cancelOrder(
             $order,
