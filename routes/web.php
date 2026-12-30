@@ -191,6 +191,7 @@ Route::post('/rajaongkir/createpayment', [RajaOngkirController::class, 'createPa
 Route::get('/rajaongkir/getpaymentstatus/{order_number}', [RajaOngkirController::class, 'getPaymentStatus'])->where('order_number', '.*');
 Route::post('/rajaongkir/cancelpayment/{order_number}', [RajaOngkirController::class, 'cancelPayment'])->where('order_number', '.*');
 Route::post('/rajaongkir/callbackpayment', [RajaOngkirController::class, 'callbackPayment']);
+Route::post('/doku/callback', [PaymentController::class, 'dokuCallback'])->name('doku.callback');
 
 Route::get('/kurirAPI/provinces', [KurirAPIController::class, 'provinces']);
 Route::get('/kurirAPI/cities/{province_id}', [KurirAPIController::class, 'cities']);

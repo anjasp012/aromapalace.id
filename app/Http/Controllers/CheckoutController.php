@@ -16,7 +16,7 @@ use App\Models\Voucher;
 use App\Services\CatalogService;
 use App\Services\FirebaseNotificationService;
 use App\Services\KurirAPIService;
-use App\Services\RajaOngkirPaymentService;
+use App\Services\DokuPaymentService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +32,7 @@ use Inertia\Response;
 class CheckoutController extends Controller
 {
     public function __construct(
-        protected RajaOngkirPaymentService $rajaOngkirPaymentService,
+        protected DokuPaymentService $dokuPaymentService,
         protected FirebaseNotificationService $notificationService,
         protected KurirAPIService $kurirAPIService,
     ) {}
@@ -748,7 +748,7 @@ class CheckoutController extends Controller
                     $paymentChannel = "{$resolvedChannel} Virtual Account";
                 }
 
-                // RajaOngkir requires minimum amount of Rp 10.000 for automatic gateway payments
+                // DOKU requires minimum amount of Rp 10.000 for automatic gateway payments
                 if ($totalAmount < 10000) {
                     return redirect()->route('checkout.index')
                         ->withInput()
@@ -759,8 +759,8 @@ class CheckoutController extends Controller
                 $customerName = (string) ($validated['recipient_name'] ?? ($user->name ?? 'Customer'));
                 $customerEmail = (string) ($user->email ?? 'customer@aromapalace.id');
 
-                // Call RajaOngkir API to create real payment transaction
-                $rajaOngkirRes = $this->rajaOngkirPaymentService->createPayment(
+                // Call DOKU Direct API (non-redirect) to create real payment transaction
+                $dokuRes = $this->dokuPaymentService->createPayment(
                     orderNumber: $orderNumber,
                     paymentType: $resolvedType,
                     channelCode: $resolvedChannel,
@@ -770,19 +770,17 @@ class CheckoutController extends Controller
                     customerPhone: $customerPhone,
                 );
 
-                $success = isset($rajaOngkirRes['data']) && ! empty($rajaOngkirRes['data']);
+                $success = ($dokuRes['success'] ?? false) && ! empty($dokuRes['data']);
                 if (! $success) {
-                    $errorMsg = $rajaOngkirRes['meta']['message']
-                        ?? $rajaOngkirRes['message']
-                        ?? $rajaOngkirRes['error']
-                        ?? 'Layanan pembayaran sedang mengalami kendala teknis.';
+                    $errorMsg = $dokuRes['message']
+                        ?? 'Layanan pembayaran DOKU sedang mengalami kendala teknis.';
 
-                    Log::error('RajaOngkir checkout error: Transaction creation failed', [
+                    Log::error('DOKU checkout error: Transaction creation failed', [
                         'order' => $orderNumber,
                         'resolved_type' => $resolvedType,
                         'resolved_channel' => $resolvedChannel,
                         'amount' => $totalAmount,
-                        'response' => $rajaOngkirRes,
+                        'response' => $dokuRes,
                         'error' => $errorMsg,
                         'user_id' => $user->id,
                     ]);
@@ -792,7 +790,7 @@ class CheckoutController extends Controller
                         ->with('error', "Gagal memproses pembayaran: {$errorMsg}. Silakan coba beberapa saat lagi atau pilih metode pembayaran lain.");
                 }
 
-                $pData = $rajaOngkirRes['data'];
+                $pData = $dokuRes['data'];
                 $paymentCode = ($pData['va_number'] ?? null)
                     ?: (($pData['qr_string'] ?? null)
                     ?: (($pData['payment_link'] ?? null)

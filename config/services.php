@@ -41,4 +41,10 @@ return [
         'callback_url' => env('RAJAONGKIR_API_CALLBACK_URL', env('RAJAONGKIR_CALLBACK_URL')),
         'callback_api_key' => env('RAJAONGKIR_API_CALLBACK_API_KEY', env('RAJAONGKIR_CALLBACK_API_KEY')),
     ],
+
+    'doku' => [
+        'client_id' => env('DOKU_CLIENT_ID'),
+        'secret_key' => env('DOKU_SECRET_KEY'),
+        'is_production' => env('DOKU_IS_PRODUCTION', false),
+    ],
 ];

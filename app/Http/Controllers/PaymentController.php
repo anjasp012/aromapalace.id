@@ -7,7 +7,7 @@ use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Services\FirebaseNotificationService;
 use App\Services\OrderService;
-use App\Services\RajaOngkirPaymentService;
+use App\Services\DokuPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +20,7 @@ use Inertia\Response;
 class PaymentController extends Controller
 {
     public function __construct(
-        protected RajaOngkirPaymentService $rajaOngkirPaymentService
+        protected DokuPaymentService $dokuPaymentService
     ) {}
 
     /**
@@ -171,13 +171,9 @@ class PaymentController extends Controller
                 app(OrderService::class)->cancelOrder($orderModel, 'Batas waktu pembayaran telah berakhir.');
                 $orderModel->refresh();
             } else {
-                // Query status from RajaOngkir (using gateway payment_id if available, falling back to order_number)
-                $paymentIdentifier = $orderModel->payment_notes ?: $orderModel->order_number;
-                $statusRes = $this->rajaOngkirPaymentService->getPaymentStatus($paymentIdentifier);
-                if (isset($statusRes['meta']['code']) && (int) $statusRes['meta']['code'] === 404 && $paymentIdentifier !== $orderModel->order_number) {
-                    $statusRes = $this->rajaOngkirPaymentService->getPaymentStatus($orderModel->order_number);
-                }
-                $status = strtolower((string) ($statusRes['data']['status'] ?? $statusRes['status'] ?? ''));
+                // Query status from DOKU
+                $statusRes = $this->dokuPaymentService->getPaymentStatus($orderModel->order_number);
+                $status = strtolower((string) ($statusRes['data']['status'] ?? ''));
 
                 if (in_array($status, ['completed', 'paid', 'success'], true)) {
                     DB::transaction(function () use ($orderModel) {
@@ -186,6 +182,7 @@ class PaymentController extends Controller
                             $locked->update([
                                 'payment_status' => 'paid',
                                 'status' => 'diproses',
+                                'paid_at' => now(),
                             ]);
                             try {
                                 event(new OrderPaid($locked));
@@ -197,7 +194,7 @@ class PaymentController extends Controller
                     });
                     $orderModel->refresh();
                 } elseif (in_array($status, ['canceled', 'expired', 'failed'], true)) {
-                    app(OrderService::class)->cancelOrder($orderModel, 'Dibatalkan oleh gateway RajaOngkir.');
+                    app(OrderService::class)->cancelOrder($orderModel, 'Dibatalkan oleh gateway DOKU.');
                     $orderModel->refresh();
                 }
             }
@@ -277,5 +274,45 @@ class PaymentController extends Controller
 
         return redirect()->route('payment.show', ['order' => $orderModel->order_number])
             ->with('success', 'Bukti transfer berhasil diunggah! Tim Aroma Palace akan memverifikasi pesanan Anda segera.');
+    }
+
+    /**
+     * Handle DOKU HTTP Notification webhook.
+     */
+    public function dokuCallback(Request $request): JsonResponse
+    {
+        $rawBody = $request->getContent();
+        $isValid = $this->dokuPaymentService->verifyWebhookSignature(
+            rawBody: $rawBody,
+            signatureHeader: $request->header('Signature'),
+            clientIdHeader: $request->header('Client-Id'),
+            requestIdHeader: $request->header('Request-Id'),
+            timestampHeader: $request->header('Request-Timestamp'),
+            requestTarget: '/doku/callback'
+        );
+
+        if (! $isValid) {
+            Log::warning('DOKU webhook signature verification failed', [
+                'client_id' => $request->header('Client-Id'),
+                'request_id' => $request->header('Request-Id'),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid signature.',
+            ], 401);
+        }
+
+        $payload = json_decode($rawBody, true);
+        if (! is_array($payload)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid JSON payload.',
+            ], 400);
+        }
+
+        $result = $this->dokuPaymentService->handleCallback($payload);
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 400);
     }
 }
