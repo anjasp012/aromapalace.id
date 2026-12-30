@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Setting;
-use App\Services\RajaOngkirPaymentService;
+use App\Services\DokuPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -223,7 +223,7 @@ class PaymentMethodController extends Controller
     /**
      * Preview payment methods from RajaOngkir payment API and inspect status in database.
      */
-    public function syncPreview(RajaOngkirPaymentService $paymentService): JsonResponse
+    public function syncPreview(DokuPaymentService $paymentService): JsonResponse
     {
         try {
             $res = $paymentService->getPaymentMethods();
@@ -232,7 +232,7 @@ class PaymentMethodController extends Controller
             if (empty($items)) {
                 return response()->json([
                     'success' => false,
-                    'message' => $res['meta']['message'] ?? 'Tidak ada data metode pembayaran dari gateway RajaOngkir.',
+                    'message' => $res['message'] ?? 'Tidak ada data metode pembayaran dari gateway DOKU.',
                     'methods' => [],
                     'existing_count' => 0,
                     'new_count' => 0,
@@ -282,7 +282,7 @@ class PaymentMethodController extends Controller
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal menghubungi server RajaOngkir: '.$e->getMessage(),
+                'message' => 'Gagal menghubungi server DOKU: '.$e->getMessage(),
                 'methods' => [],
                 'existing_count' => 0,
                 'new_count' => 0,
@@ -293,7 +293,7 @@ class PaymentMethodController extends Controller
     /**
      * Synchronize payment methods from RajaOngkir payment API into database.
      */
-    public function sync(Request $request, RajaOngkirPaymentService $paymentService): RedirectResponse|JsonResponse
+    public function sync(Request $request, DokuPaymentService $paymentService): RedirectResponse|JsonResponse
     {
         $updateExisting = $request->boolean('update_existing', false);
 
@@ -302,7 +302,7 @@ class PaymentMethodController extends Controller
             $items = $res['data'] ?? [];
 
             if (empty($items)) {
-                $errorMsg = $res['meta']['message'] ?? 'Gagal mengambil metode pembayaran dari RajaOngkir.';
+                $errorMsg = $res['message'] ?? 'Gagal mengambil metode pembayaran dari DOKU.';
                 if ($request->wantsJson()) {
                     return response()->json(['success' => false, 'message' => $errorMsg], 422);
                 }
@@ -364,7 +364,7 @@ class PaymentMethodController extends Controller
             }
 
             $summary = ! empty($messageParts) ? implode(', ', $messageParts) : 'Tidak ada perubahan';
-            $message = "Sinkronisasi Gateway RajaOngkir selesai: {$summary}.";
+            $message = "Sinkronisasi Gateway DOKU selesai: {$summary}.";
 
             if ($request->wantsJson()) {
                 return response()->json([
@@ -378,7 +378,7 @@ class PaymentMethodController extends Controller
 
             return redirect()->route('admin.payment-methods.index')->with('success', $message);
         } catch (\Throwable $e) {
-            $errorMsg = 'Gagal sinkronisasi dari RajaOngkir: '.$e->getMessage();
+            $errorMsg = 'Gagal sinkronisasi dari DOKU: '.$e->getMessage();
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $errorMsg], 500);
             }
