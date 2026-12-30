@@ -696,7 +696,7 @@ export default function AdminPaymentMethodsIndex({
                                         <span>{syncPreview.total} Metode Siap Ditambahkan</span>
                                     </div>
                                     <p className="text-[11px] leading-relaxed">
-                                        Semua metode pembayaran dari gateway RajaOngkir belum ada di database. Klik tombol di bawah untuk menyimpannya.
+                                        Semua metode pembayaran dari gateway DOKU belum ada di database. Klik tombol di bawah untuk menyimpannya.
                                     </p>
                                 </div>
                             )}

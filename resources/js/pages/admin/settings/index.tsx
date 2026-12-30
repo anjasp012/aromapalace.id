@@ -362,7 +362,7 @@ export default function SettingsIndex({
                                             }`}
                                         >
                                             <div className="font-bold text-xs">Sandbox (Uji Coba)</div>
-                                            <div className="text-[10px] opacity-80 mt-0.5">api-sandbox.collaborator.komerce.id</div>
+                                            <div className="text-[10px] opacity-80 mt-0.5">api-sandbox.doku.com</div>
                                         </button>
 
                                         <button
@@ -375,7 +375,7 @@ export default function SettingsIndex({
                                             }`}
                                         >
                                             <div className="font-bold text-xs">Production (Live)</div>
-                                            <div className="text-[10px] opacity-80 mt-0.5">api.collaborator.komerce.id</div>
+                                            <div className="text-[10px] opacity-80 mt-0.5">api.doku.com</div>
                                         </button>
                                     </div>
                                     {errors.rajaongkir_payment_mode && (

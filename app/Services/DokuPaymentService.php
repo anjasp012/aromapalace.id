@@ -47,6 +47,9 @@ class DokuPaymentService
                 ['payment_type' => 'va', 'bank_code' => 'CIMB', 'display_name' => 'CIMB Niaga Virtual Account', 'logo_url' => null],
                 ['payment_type' => 'va', 'bank_code' => 'DOKU', 'display_name' => 'DOKU Virtual Account', 'logo_url' => null],
                 ['payment_type' => 'qris', 'bank_code' => '', 'display_name' => 'QRIS (DOKU)', 'logo_url' => null],
+                ['payment_type' => 'cstore', 'bank_code' => 'ALFAMART', 'display_name' => 'Alfamart', 'logo_url' => null],
+                ['payment_type' => 'cstore', 'bank_code' => 'INDOMARET', 'display_name' => 'Indomaret', 'logo_url' => null],
+                ['payment_type' => 'cc', 'bank_code' => 'CREDIT_CARD', 'display_name' => 'Kartu Kredit / Debit (Visa / Mastercard / JCB)', 'logo_url' => null],
             ],
         ];
     }
@@ -79,6 +82,10 @@ class DokuPaymentService
      */
     protected function resolveEndpoint(string $paymentType, ?string $channelCode): string
     {
+        if (strtoupper($paymentType) === 'CC' || strtoupper((string) $channelCode) === 'CREDIT_CARD') {
+            return '/checkout/v1/payment';
+        }
+
         if (strtoupper($paymentType) === 'QRIS') {
             return '/qris/v2/payment-code';
         }
@@ -86,6 +93,8 @@ class DokuPaymentService
         $bank = strtoupper((string) $channelCode);
 
         return match ($bank) {
+            'ALFAMART' => '/alfa-online-to-offline/v2/payment-code',
+            'INDOMARET' => '/indomaret-online-to-offline/v2/payment-code',
             'BCA' => '/bca-virtual-account/v2/payment-code',
             'MANDIRI' => '/mandiri-virtual-account/v2/payment-code',
             'BNI' => '/bni-virtual-account/v2/payment-code',
@@ -127,9 +136,26 @@ class DokuPaymentService
         $timestamp = gmdate('Y-m-d\TH:i:s\Z');
         $expiryMinutes = max(15, $expiryDuration > 1440 ? (int) ceil($expiryDuration / 60) : $expiryDuration);
 
+        $isCc = strtoupper($paymentType) === 'CC' || strtoupper((string) $channelCode) === 'CREDIT_CARD';
         $isQris = strtoupper($paymentType) === 'QRIS';
+        $isCstore = strtoupper($paymentType) === 'CSTORE' || in_array(strtoupper((string) $channelCode), ['ALFAMART', 'INDOMARET'], true);
 
-        if ($isQris) {
+        if ($isCc) {
+            $payload = [
+                'order' => [
+                    'invoice_number' => $orderNumber,
+                    'amount' => (int) round($amount),
+                ],
+                'payment' => [
+                    'payment_due_date' => $expiryMinutes,
+                    'payment_method_types' => ['CREDIT_CARD'],
+                ],
+                'customer' => [
+                    'name' => $customerName ?: 'Customer',
+                    'email' => $customerEmail ?: 'customer@aromapalace.id',
+                ],
+            ];
+        } elseif ($isQris) {
             $payload = [
                 'order' => [
                     'invoice_number' => $orderNumber,
@@ -137,6 +163,22 @@ class DokuPaymentService
                 ],
                 'qris_info' => [
                     'expired_time' => $expiryMinutes,
+                ],
+                'customer' => [
+                    'name' => $customerName ?: 'Customer',
+                    'email' => $customerEmail ?: 'customer@aromapalace.id',
+                ],
+            ];
+        } elseif ($isCstore) {
+            $payload = [
+                'order' => [
+                    'invoice_number' => $orderNumber,
+                    'amount' => (int) round($amount),
+                ],
+                'online_to_offline_info' => [
+                    'expired_time' => $expiryMinutes,
+                    'reusable_status' => false,
+                    'info1' => 'Aroma Palace',
                 ],
                 'customer' => [
                     'name' => $customerName ?: 'Customer',
@@ -200,10 +242,14 @@ class DokuPaymentService
                 ];
             }
 
-            $vaNumber = $data['virtual_account_info']['virtual_account_number'] ?? null;
+            $paymentUrl = $data['response']['payment']['url'] ?? ($data['payment']['url'] ?? null);
+            $vaNumber = $data['virtual_account_info']['virtual_account_number']
+                ?? ($data['online_to_offline_info']['payment_code'] ?? null);
             $qrString = $data['qris_info']['qr_string'] ?? ($data['qr_code']['qr_string'] ?? ($data['payment']['qr_string'] ?? null));
             $expiredAt = $data['virtual_account_info']['expired_date']
-                ?? ($data['qris_info']['expired_date'] ?? ($data['virtual_account_info']['expired_date_utc'] ?? null));
+                ?? ($data['online_to_offline_info']['expired_date']
+                ?? ($data['qris_info']['expired_date']
+                ?? ($data['response']['payment']['expired_date'] ?? ($data['virtual_account_info']['expired_date_utc'] ?? null))));
 
             return [
                 'success' => true,
@@ -211,6 +257,8 @@ class DokuPaymentService
                     'payment_id' => $requestId,
                     'va_number' => $vaNumber,
                     'qr_string' => $qrString,
+                    'payment_url' => $paymentUrl,
+                    'payment_link' => $paymentUrl,
                     'expired_at' => $expiredAt,
                     'raw' => $data,
                 ],
