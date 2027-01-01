@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader2, AlertCircle, Clock, CheckCircle2, Copy, Check, ArrowRight, Upload, HourglassIcon, Building2, CreditCard, Ticket, Truck, RefreshCw } from 'lucide-react';
 import { useEcho } from '@laravel/echo-react';
 import { useTranslation } from '@/lib/i18n';
@@ -1626,22 +1627,17 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                 )}
             </div>
 
-            {showChangeMethodModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-card border border-border shadow-xl overflow-hidden">
-                        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-                            <h3 className="text-sm font-bold text-foreground">
-                                {isEn ? 'Change Payment Method' : 'Ubah Metode Pembayaran'}
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={() => setShowChangeMethodModal(false)}
-                                className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                            >
-                                ✕
-                            </button>
-                        </div>
-                        <div className="max-h-[60vh] overflow-y-auto p-4 space-y-2">
+            <Dialog open={showChangeMethodModal} onOpenChange={setShowChangeMethodModal}>
+                <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col p-0 overflow-hidden">
+                    <DialogHeader className="px-5 py-4 border-b border-border/80">
+                        <DialogTitle className="text-base font-bold">
+                            {isEn ? 'Payment Method' : 'Metode Pembayaran'}
+                        </DialogTitle>
+                        <DialogDescription className="text-xs">
+                            {isEn ? 'Choose your preferred payment method.' : 'Pilih metode pembayaran yang ingin Anda gunakan.'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 overflow-y-auto space-y-2.5">
                             {available_payment_methods.map((pm) => {
                                 const isSelected = pm.code === order.payment_method;
                                 const isLoadingThis = changingMethodCode === pm.code;
@@ -1705,9 +1701,8 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                 );
                             })}
                         </div>
-                    </div>
-                </div>
-            )}
+                </DialogContent>
+            </Dialog>
         </Layout>
     );
 }
