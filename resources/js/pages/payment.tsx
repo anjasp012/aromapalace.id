@@ -69,7 +69,9 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
     const isCanceled = order.payment_status === 'canceled' || order.payment_status === 'cancelled' || order.status === 'dibatalkan';
     const isQris = order.payment_method === 'qris';
     const isCreditCard = order.payment_method === 'credit_card_cc' || order.payment_method === 'cc';
-    const isPaymentLink = !isCreditCard && (order.payment_method === 'payment_link' || order.payment_code?.startsWith('http'));
+    const isEwallet = order.payment_method.includes('ewallet') || ['gopay', 'shopeepay'].includes(order.payment_method.toLowerCase());
+    const isCstore = order.payment_method.includes('cstore') || ['alfamart', 'indomaret'].includes(order.payment_method.toLowerCase());
+    const isPaymentLink = !isCreditCard && !isEwallet && (order.payment_method === 'payment_link' || order.payment_code?.startsWith('http'));
     const hasUploadedProof = !!order.payment_proof;
 
     const [ccNumber, setCcNumber] = useState('');
@@ -729,9 +731,10 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                                 <button
                                                     type="button"
                                                     onClick={() => setShowChangeMethodModal(true)}
-                                                    className="rounded-md border border-[#4A070B]/30 dark:border-[#E8D0BA]/30 bg-[#4A070B]/5 dark:bg-[#E8D0BA]/10 hover:bg-[#4A070B]/10 dark:hover:bg-[#E8D0BA]/20 px-2.5 py-1 text-[11px] font-semibold text-[#4A070B] dark:text-[#E8D0BA] transition cursor-pointer"
+                                                    className="rounded-md border border-[#4A070B]/30 dark:border-[#E8D0BA]/30 hover:bg-[#4A070B]/10 dark:hover:bg-[#E8D0BA]/15 px-3 py-1.5 text-xs font-semibold text-[#4A070B] dark:text-[#E8D0BA] flex items-center gap-1.5 transition cursor-pointer select-none"
                                                 >
-                                                    {isEn ? 'Change' : 'Ubah'}
+                                                    <RefreshCw className="w-3.5 h-3.5" />
+                                                    <span>{isEn ? 'Change' : 'Ubah'}</span>
                                                 </button>
                                             )}
                                         </div>
@@ -1142,22 +1145,23 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                             <button
                                                 type="button"
                                                 onClick={() => setShowChangeMethodModal(true)}
-                                                className="rounded-md border border-[#4A070B]/30 dark:border-[#E8D0BA]/30 bg-[#4A070B]/5 dark:bg-[#E8D0BA]/10 hover:bg-[#4A070B]/10 dark:hover:bg-[#E8D0BA]/20 px-2.5 py-1 text-[11px] font-semibold text-[#4A070B] dark:text-[#E8D0BA] transition cursor-pointer"
+                                                className="rounded-md border border-[#4A070B]/30 dark:border-[#E8D0BA]/30 hover:bg-[#4A070B]/10 dark:hover:bg-[#E8D0BA]/15 px-3 py-1.5 text-xs font-semibold text-[#4A070B] dark:text-[#E8D0BA] flex items-center gap-1.5 transition cursor-pointer select-none"
                                             >
-                                                {isEn ? 'Change' : 'Ubah'}
+                                                <RefreshCw className="w-3.5 h-3.5" />
+                                                <span>{isEn ? 'Change' : 'Ubah'}</span>
                                             </button>
                                         )}
                                     </div>
                                 </div>
                                 <div className="border-t border-border/60" />
 
-                                {/* Row: Payment Code / VA (if not QRIS & not Credit Card) */}
-                                {!isQris && !isCreditCard && (
+                                {/* Row: Payment Code / VA (if not QRIS & not Credit Card & not E-Wallet) */}
+                                {!isQris && !isCreditCard && !isEwallet && (
                                     <>
                                         <div className="flex items-center justify-between">
                                             <div>
                                                 <span className="text-xs text-muted-foreground block">
-                                                    {isPaymentLink
+                                                    {isPaymentLink || isCstore
                                                         ? (isEn ? 'Payment Code' : 'Kode Pembayaran')
                                                         : (isEn ? 'Virtual Account Number' : 'Nomor Virtual Account')}
                                                 </span>
@@ -1176,6 +1180,21 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                         </div>
                                         <div className="border-t border-border/60" />
                                     </>
+                                )}
+
+                                {/* Row: E-Wallet (GoPay / ShopeePay) */}
+                                {isEwallet && !isPaid && !isCanceled && order.payment_code && (
+                                    <div className="pt-1 space-y-2">
+                                        <a
+                                            href={order.payment_code}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#4A070B] hover:bg-[#3a0508] text-white py-2.5 text-sm font-semibold transition"
+                                        >
+                                            <span>{isEn ? `Pay with ${methodDisplayName}` : `Bayar dengan ${methodDisplayName}`}</span>
+                                        </a>
+                                        <div className="border-t border-border/60" />
+                                    </div>
                                 )}
 
                                 {/* Row: Credit Card Direct API Form */}
@@ -1578,11 +1597,10 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                         type="button"
                                         disabled={isCurrent || changingMethodCode !== null}
                                         onClick={() => handleChangePaymentMethod(pm.code)}
-                                        className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition cursor-pointer disabled:opacity-60 ${
-                                            isCurrent
+                                        className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition cursor-pointer disabled:opacity-60 ${isCurrent
                                                 ? 'border-[#4A070B] bg-[#4A070B]/5'
                                                 : 'border-border hover:bg-muted/50'
-                                        }`}
+                                            }`}
                                     >
                                         <div className="flex items-center gap-3 min-w-0">
                                             {pm.logo_url ? (
@@ -1599,8 +1617,8 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                             {isLoadingThis
                                                 ? (isEn ? 'Saving...' : 'Memproses...')
                                                 : isCurrent
-                                                  ? (isEn ? 'Active' : 'Dipilih')
-                                                  : (isEn ? 'Select' : 'Pilih')}
+                                                    ? (isEn ? 'Active' : 'Dipilih')
+                                                    : (isEn ? 'Select' : 'Pilih')}
                                         </span>
                                     </button>
                                 );
