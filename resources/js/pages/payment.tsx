@@ -106,9 +106,7 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
         }
         const script = document.createElement('script');
         script.id = scriptId;
-        script.src = midtrans.is_production
-            ? 'https://api.midtrans.com/v2/assets/js/midtrans-new-3ds.min.js'
-            : 'https://api.sandbox.midtrans.com/v2/assets/js/midtrans-new-3ds.min.js';
+        script.src = 'https://api.midtrans.com/v2/assets/js/midtrans-new-3ds.min.js';
         script.setAttribute('data-environment', midtrans.is_production ? 'production' : 'sandbox');
         script.setAttribute('data-client-key', midtrans.client_key);
         document.body.appendChild(script);
