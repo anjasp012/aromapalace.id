@@ -114,7 +114,7 @@ class PaymentController extends Controller
             ],
             'available_payment_methods' => ($orderModel->payment_status !== 'paid' && $orderModel->status !== 'dibatalkan' && $orderModel->status !== 'menunggu_konfirmasi')
                 ? PaymentMethod::where('is_active', true)
-                    ->orderBy('sort_order')
+                    ->orderBy('id')
                     ->get()
                 : [],
         ]);
