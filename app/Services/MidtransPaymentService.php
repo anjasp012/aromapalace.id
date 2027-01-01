@@ -13,6 +13,10 @@ class MidtransPaymentService
 {
     protected string $serverKey;
 
+    protected string $clientKey;
+
+    protected bool $isProduction;
+
     protected string $baseUrl;
 
     protected string $snapUrl;
@@ -20,10 +24,12 @@ class MidtransPaymentService
     public function __construct()
     {
         $dbServerKey = '';
+        $dbClientKey = '';
         $dbMode = '';
 
         try {
             $dbServerKey = (string) (Setting::where('key', 'rajaongkir_payment_key')->value('value') ?? '');
+            $dbClientKey = (string) (Setting::where('key', 'midtrans_client_key')->value('value') ?? '');
             $dbMode = (string) (Setting::where('key', 'rajaongkir_payment_mode')->value('value') ?? '');
         } catch (\Throwable) {
             // Fallback to config if settings table is unavailable (e.g. during migrations)
@@ -33,19 +39,23 @@ class MidtransPaymentService
             ? $dbServerKey
             : (string) config('services.midtrans.server_key', ''));
 
-        $isProduction = $dbMode !== ''
+        $this->clientKey = trim($dbClientKey !== ''
+            ? $dbClientKey
+            : (string) config('services.midtrans.client_key', ''));
+
+        $this->isProduction = $dbMode !== ''
             ? $dbMode === 'production'
             : filter_var(config('services.midtrans.is_production', false), FILTER_VALIDATE_BOOLEAN);
 
         \Midtrans\Config::$serverKey = $this->serverKey;
-        \Midtrans\Config::$isProduction = $isProduction;
+        \Midtrans\Config::$isProduction = $this->isProduction;
         \Midtrans\Config::$isSanitized = true;
         \Midtrans\Config::$is3ds = true;
 
-        $this->baseUrl = $isProduction
+        $this->baseUrl = $this->isProduction
             ? 'https://api.midtrans.com'
             : 'https://api.sandbox.midtrans.com';
-        $this->snapUrl = $isProduction
+        $this->snapUrl = $this->isProduction
             ? 'https://app.midtrans.com'
             : 'https://app.sandbox.midtrans.com';
     }
@@ -126,9 +136,17 @@ class MidtransPaymentService
         $isCc = $upperType === 'CC' || $upperChannel === 'CREDIT_CARD';
 
         if ($isCc) {
-            return $this->createSnapTransaction($orderNumber, array_merge($basePayload, [
-                'enabled_payments' => ['credit_card'],
-            ]));
+            return [
+                'success' => true,
+                'data' => [
+                    'payment_id' => $orderNumber,
+                    'va_number' => null,
+                    'qr_string' => null,
+                    'payment_url' => null,
+                    'payment_link' => null,
+                    'expired_at' => null,
+                ],
+            ];
         }
 
         $payload = $basePayload;
@@ -367,6 +385,110 @@ class MidtransPaymentService
             return [
                 'success' => false,
                 'message' => $e->getMessage(),
+            ];
+        }
+    }
+
+    public function getClientKey(): string
+    {
+        return $this->clientKey;
+    }
+
+    public function isProduction(): bool
+    {
+        return $this->isProduction;
+    }
+
+    /**
+     * Charge Credit Card directly via Midtrans Core API (/v2/charge) with 3DS.
+     *
+     * @return array<string, mixed>
+     */
+    public function chargeCreditCard(Order $order, string $tokenId): array
+    {
+        if ($this->serverKey === '') {
+            return [
+                'success' => false,
+                'message' => 'Kredensial Midtrans (MIDTRANS_SERVER_KEY) belum dikonfigurasi.',
+            ];
+        }
+
+        $payload = [
+            'payment_type' => 'credit_card',
+            'transaction_details' => [
+                'order_id' => $order->order_number,
+                'gross_amount' => (int) round((float) $order->total_amount),
+            ],
+            'credit_card' => [
+                'token_id' => $tokenId,
+                'authentication' => true,
+            ],
+            'customer_details' => [
+                'first_name' => $order->recipient_name ?: 'Customer',
+                'email' => $order->user?->email ?: 'customer@aromapalace.id',
+                'phone' => $order->recipient_phone ?: '08000000000',
+            ],
+        ];
+
+        try {
+            $response = Http::timeout(20)
+                ->withBasicAuth($this->serverKey, '')
+                ->acceptJson()
+                ->post($this->baseUrl.'/v2/charge', $payload);
+
+            $data = $response->json() ?? [];
+            $statusCode = (string) ($data['status_code'] ?? $response->status());
+
+            if (! $response->successful() || ! in_array($statusCode, ['200', '201'], true)) {
+                $rawError = $data['status_message']
+                    ?? ($data['validation_messages'][0] ?? null)
+                    ?? 'Gagal memproses kartu kredit.';
+
+                return [
+                    'success' => false,
+                    'message' => is_string($rawError) ? $rawError : (string) json_encode($rawError),
+                    'raw' => $data,
+                ];
+            }
+
+            $txStatus = strtolower((string) ($data['transaction_status'] ?? ''));
+            $fraudStatus = strtolower((string) ($data['fraud_status'] ?? ''));
+            $redirectUrl = $data['redirect_url'] ?? null;
+
+            $isPaid = $txStatus === 'settlement'
+                || ($txStatus === 'capture' && ($fraudStatus === '' || $fraudStatus === 'accept'));
+
+            if ($isPaid && $order->payment_status !== 'paid') {
+                DB::transaction(function () use ($order): void {
+                    $order->update([
+                        'payment_status' => 'paid',
+                        'status' => 'diproses',
+                        'paid_at' => now(),
+                    ]);
+                });
+
+                try {
+                    event(new OrderPaid($order));
+                } catch (\Throwable $e) {
+                    Log::warning('Broadcast OrderPaid failed: '.$e->getMessage());
+                }
+            }
+
+            return [
+                'success' => true,
+                'paid' => $isPaid,
+                'redirect_url' => $redirectUrl,
+                'transaction_status' => $txStatus,
+            ];
+        } catch (\Throwable $e) {
+            Log::error('MidtransPaymentService chargeCreditCard exception', [
+                'order' => $order->order_number,
+                'message' => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'message' => 'Terjadi kesalahan koneksi ke Midtrans: '.$e->getMessage(),
             ];
         }
     }

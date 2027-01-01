@@ -108,6 +108,10 @@ class PaymentController extends Controller
                 'total_amount' => $orderModel->total_amount,
                 'total_amount_formatted' => 'Rp '.number_format($orderModel->total_amount, 0, ',', '.'),
             ],
+            'midtrans' => [
+                'client_key' => $this->midtransPaymentService->getClientKey(),
+                'is_production' => $this->midtransPaymentService->isProduction(),
+            ],
         ]);
     }
 
@@ -274,6 +278,35 @@ class PaymentController extends Controller
 
         return redirect()->route('payment.show', ['order' => $orderModel->order_number])
             ->with('success', 'Bukti transfer berhasil diunggah! Tim Aroma Palace akan memverifikasi pesanan Anda segera.');
+    }
+
+    /**
+     * Charge Credit Card directly via Midtrans Core API.
+     */
+    public function chargeCreditCard(Request $request, string $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'token_id' => ['required', 'string', 'max:255'],
+        ]);
+
+        $orderModel = $request->user()?->orders()->with('user')->where('order_number', $order)->first();
+        if (! $orderModel) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pesanan tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($orderModel->payment_status === 'paid') {
+            return response()->json([
+                'success' => true,
+                'paid' => true,
+            ]);
+        }
+
+        $result = $this->midtransPaymentService->chargeCreditCard($orderModel, (string) $validated['token_id']);
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
     }
 
     /**

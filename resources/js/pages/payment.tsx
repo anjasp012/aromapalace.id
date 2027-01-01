@@ -46,9 +46,13 @@ interface PaymentProps {
         total_amount: number;
         total_amount_formatted: string;
     };
+    midtrans?: {
+        client_key?: string;
+        is_production?: boolean;
+    };
 }
 
-function PaymentContent({ order }: PaymentProps) {
+function PaymentContent({ order, midtrans }: PaymentProps) {
     const { isEn } = useTranslation();
 
     const isManual = !!order.is_manual;
@@ -56,8 +60,109 @@ function PaymentContent({ order }: PaymentProps) {
     const isPaid = order.payment_status === 'paid' || order.status === 'diproses' || order.status === 'dikirim' || order.status === 'selesai';
     const isCanceled = order.payment_status === 'canceled' || order.payment_status === 'cancelled' || order.status === 'dibatalkan';
     const isQris = order.payment_method === 'qris';
-    const isPaymentLink = order.payment_method === 'payment_link' || order.payment_code?.startsWith('http');
+    const isCreditCard = order.payment_method === 'credit_card_cc' || order.payment_method === 'cc';
+    const isPaymentLink = !isCreditCard && (order.payment_method === 'payment_link' || order.payment_code?.startsWith('http'));
     const hasUploadedProof = !!order.payment_proof;
+
+    const [ccNumber, setCcNumber] = useState('');
+    const [ccExpMonth, setCcExpMonth] = useState('');
+    const [ccExpYear, setCcExpYear] = useState('');
+    const [ccCvv, setCcCvv] = useState('');
+    const [ccLoading, setCcLoading] = useState(false);
+    const [ccError, setCcError] = useState<string | null>(null);
+    const [cc3dsUrl, setCc3dsUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!isCreditCard || isPaid || isCanceled || !midtrans?.client_key) {
+            return;
+        }
+        const scriptId = 'midtrans-new-3ds-script';
+        if (document.getElementById(scriptId)) {
+            return;
+        }
+        const script = document.createElement('script');
+        script.id = scriptId;
+        script.src = midtrans.is_production
+            ? 'https://api.midtrans.com/v2/assets/js/midtrans-new-3ds.min.js'
+            : 'https://api.sandbox.midtrans.com/v2/assets/js/midtrans-new-3ds.min.js';
+        script.setAttribute('data-environment', midtrans.is_production ? 'production' : 'sandbox');
+        script.setAttribute('data-client-key', midtrans.client_key);
+        document.body.appendChild(script);
+    }, [isCreditCard, isPaid, isCanceled, midtrans?.client_key, midtrans?.is_production]);
+
+    const handleCreditCardSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setCcError(null);
+        const w = window as unknown as {
+            MidtransNew3ds?: {
+                getCardToken: (
+                    cardData: { card_number: string; card_exp_month: string; card_exp_year: string; card_cvv: string },
+                    callbacks: {
+                        onSuccess: (res: { token_id?: string }) => void;
+                        onFailure: (res: { status_message?: string }) => void;
+                    }
+                ) => void;
+            };
+        };
+
+        if (!w.MidtransNew3ds) {
+            setCcError(isEn ? 'Midtrans 3DS script is still loading. Please try again.' : 'Script Midtrans 3DS masih dimuat. Silakan coba lagi.');
+            return;
+        }
+
+        setCcLoading(true);
+        w.MidtransNew3ds.getCardToken(
+            {
+                card_number: ccNumber.replace(/\s+/g, ''),
+                card_exp_month: ccExpMonth.padStart(2, '0'),
+                card_exp_year: ccExpYear.length === 2 ? `20${ccExpYear}` : ccExpYear,
+                card_cvv: ccCvv,
+            },
+            {
+                onSuccess: async (tokenRes) => {
+                    try {
+                        const token = tokenRes.token_id;
+                        if (!token) {
+                            setCcError(isEn ? 'Failed to get card token.' : 'Gagal mendapatkan token kartu.');
+                            setCcLoading(false);
+                            return;
+                        }
+                        const csrfToken = document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] || '';
+                        const resp = await fetch(`/payment/${order.order_number}/charge-cc`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                Accept: 'application/json',
+                                'X-XSRF-TOKEN': decodeURIComponent(csrfToken),
+                            },
+                            body: JSON.stringify({ token_id: token }),
+                        });
+                        const json = await resp.json();
+                        if (!resp.ok || !json.success) {
+                            setCcError(json.message || (isEn ? 'Card payment failed.' : 'Pembayaran kartu gagal.'));
+                            setCcLoading(false);
+                            return;
+                        }
+                        if (json.paid) {
+                            router.reload();
+                            return;
+                        }
+                        if (json.redirect_url) {
+                            setCc3dsUrl(json.redirect_url);
+                        }
+                        setCcLoading(false);
+                    } catch {
+                        setCcError(isEn ? 'Network error while charging card.' : 'Terjadi kesalahan jaringan saat memproses kartu.');
+                        setCcLoading(false);
+                    }
+                },
+                onFailure: (errRes) => {
+                    setCcError(errRes?.status_message || (isEn ? 'Invalid card details.' : 'Data kartu tidak valid.'));
+                    setCcLoading(false);
+                },
+            }
+        );
+    };
 
     // Countdown timer calculated from gateway expired_at or 24 hours fallback
     const [timeLeft, setTimeLeft] = useState<number>(() => {
@@ -1002,8 +1107,8 @@ function PaymentContent({ order }: PaymentProps) {
                                 </div>
                                 <div className="border-t border-border/60" />
 
-                                {/* Row: Payment Code / VA (if not QRIS) */}
-                                {!isQris && (
+                                {/* Row: Payment Code / VA (if not QRIS & not Credit Card) */}
+                                {!isQris && !isCreditCard && (
                                     <>
                                         <div className="flex items-center justify-between">
                                             <div>
@@ -1027,6 +1132,110 @@ function PaymentContent({ order }: PaymentProps) {
                                         </div>
                                         <div className="border-t border-border/60" />
                                     </>
+                                )}
+
+                                {/* Row: Credit Card Direct API Form */}
+                                {isCreditCard && !isPaid && !isCanceled && (
+                                    <div className="pt-2 space-y-3">
+                                        {cc3dsUrl ? (
+                                            <div className="space-y-3">
+                                                <div className="text-xs font-semibold text-foreground">
+                                                    {isEn ? '3D Secure Verification' : 'Verifikasi 3D Secure (OTP Bank)'}
+                                                </div>
+                                                <iframe
+                                                    src={cc3dsUrl}
+                                                    className="w-full h-[420px] rounded-lg border border-border bg-white"
+                                                    title="3D Secure Verification"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setCc3dsUrl(null);
+                                                        router.reload();
+                                                    }}
+                                                    className="w-full rounded-lg border border-border py-2 text-xs font-semibold hover:bg-muted/50 cursor-pointer"
+                                                >
+                                                    {isEn ? 'I Have Completed Verification' : 'Saya Sudah Selesai Verifikasi'}
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <form onSubmit={handleCreditCardSubmit} className="space-y-3">
+                                                {ccError && (
+                                                    <div className="rounded-lg bg-destructive/10 border border-destructive/30 px-3 py-2 text-xs text-destructive">
+                                                        {ccError}
+                                                    </div>
+                                                )}
+                                                <div>
+                                                    <label className="text-xs font-medium text-muted-foreground block mb-1">
+                                                        {isEn ? 'Card Number' : 'Nomor Kartu'}
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        inputMode="numeric"
+                                                        required
+                                                        placeholder="4811 1111 1111 1114"
+                                                        value={ccNumber}
+                                                        onChange={(e) => setCcNumber(e.target.value)}
+                                                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono outline-none focus:ring-2 focus:ring-primary/30"
+                                                    />
+                                                </div>
+                                                <div className="grid grid-cols-3 gap-2">
+                                                    <div>
+                                                        <label className="text-xs font-medium text-muted-foreground block mb-1">
+                                                            {isEn ? 'Exp Month' : 'Bulan (MM)'}
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            maxLength={2}
+                                                            required
+                                                            placeholder="01"
+                                                            value={ccExpMonth}
+                                                            onChange={(e) => setCcExpMonth(e.target.value)}
+                                                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono outline-none focus:ring-2 focus:ring-primary/30"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="text-xs font-medium text-muted-foreground block mb-1">
+                                                            {isEn ? 'Exp Year' : 'Tahun (YYYY)'}
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            maxLength={4}
+                                                            required
+                                                            placeholder="2028"
+                                                            value={ccExpYear}
+                                                            onChange={(e) => setCcExpYear(e.target.value)}
+                                                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono outline-none focus:ring-2 focus:ring-primary/30"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="text-xs font-medium text-muted-foreground block mb-1">CVV</label>
+                                                        <input
+                                                            type="password"
+                                                            inputMode="numeric"
+                                                            maxLength={4}
+                                                            required
+                                                            placeholder="123"
+                                                            value={ccCvv}
+                                                            onChange={(e) => setCcCvv(e.target.value)}
+                                                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono outline-none focus:ring-2 focus:ring-primary/30"
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="submit"
+                                                    disabled={ccLoading}
+                                                    className="w-full rounded-lg bg-[#4A070B] hover:bg-[#3a0508] text-white py-2.5 text-sm font-semibold transition cursor-pointer disabled:opacity-60"
+                                                >
+                                                    {ccLoading
+                                                        ? (isEn ? 'Processing...' : 'Memproses...')
+                                                        : (isEn ? 'Pay with Credit Card' : 'Bayar dengan Kartu Kredit')}
+                                                </button>
+                                            </form>
+                                        )}
+                                    </div>
                                 )}
 
                                 {/* Row: Total Amount */}
@@ -1303,7 +1512,7 @@ function PaymentContent({ order }: PaymentProps) {
     );
 }
 
-export default function PaymentPage({ order }: { order?: PaymentProps['order'] }) {
+export default function PaymentPage({ order, midtrans }: { order?: PaymentProps['order']; midtrans?: PaymentProps['midtrans'] }) {
     const { isEn } = useTranslation();
 
     if (!order) {
@@ -1323,5 +1532,5 @@ export default function PaymentPage({ order }: { order?: PaymentProps['order'] }
         );
     }
 
-    return <PaymentContent order={order} />;
+    return <PaymentContent order={order} midtrans={midtrans} />;
 }
