@@ -723,7 +723,18 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                 <div className="bg-muted/40 rounded-xl p-4 border border-border/60 space-y-3">
                                     <div className="flex items-center justify-between">
                                         <span className="text-xs text-muted-foreground">{isEn ? 'Bank' : 'Bank'}</span>
-                                        <span className="font-extrabold text-sm text-foreground">{order.bank_details.bank_name}</span>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-extrabold text-sm text-foreground">{order.bank_details.bank_name}</span>
+                                            {!isPaid && !isCanceled && !isWaitingConfirmation && available_payment_methods.length > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowChangeMethodModal(true)}
+                                                    className="rounded-md border border-[#4A070B]/30 dark:border-[#E8D0BA]/30 bg-[#4A070B]/5 dark:bg-[#E8D0BA]/10 hover:bg-[#4A070B]/10 dark:hover:bg-[#E8D0BA]/20 px-2.5 py-1 text-[11px] font-semibold text-[#4A070B] dark:text-[#E8D0BA] transition cursor-pointer"
+                                                >
+                                                    {isEn ? 'Change' : 'Ubah'}
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="border-t border-border/60" />
                                     {/* Account Number */}
@@ -1126,16 +1137,16 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs text-muted-foreground">{isEn ? 'Payment Method' : 'Metode Pembayaran'}</span>
                                     <div className="flex items-center gap-2">
+                                        <span className="font-extrabold text-sm text-foreground">{methodDisplayName}</span>
                                         {!isPaid && !isCanceled && !isWaitingConfirmation && available_payment_methods.length > 0 && (
                                             <button
                                                 type="button"
                                                 onClick={() => setShowChangeMethodModal(true)}
-                                                className="text-xs font-semibold text-[#4A070B] dark:text-[#E8D0BA] hover:underline cursor-pointer"
+                                                className="rounded-md border border-[#4A070B]/30 dark:border-[#E8D0BA]/30 bg-[#4A070B]/5 dark:bg-[#E8D0BA]/10 hover:bg-[#4A070B]/10 dark:hover:bg-[#E8D0BA]/20 px-2.5 py-1 text-[11px] font-semibold text-[#4A070B] dark:text-[#E8D0BA] transition cursor-pointer"
                                             >
                                                 {isEn ? 'Change' : 'Ubah'}
                                             </button>
                                         )}
-                                        <span className="font-extrabold text-sm text-foreground">{methodDisplayName}</span>
                                     </div>
                                 </div>
                                 <div className="border-t border-border/60" />
