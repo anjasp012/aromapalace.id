@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import PaymentMethodModal, { type PaymentMethodModalItem } from '@/components/PaymentMethodModal';
 import { Loader2, AlertCircle, Clock, CheckCircle2, Copy, Check, ArrowRight, Upload, HourglassIcon, Building2, CreditCard, Ticket, Truck, RefreshCw } from 'lucide-react';
 import { useEcho } from '@laravel/echo-react';
 import { useTranslation } from '@/lib/i18n';
@@ -51,14 +51,7 @@ interface PaymentProps {
         client_key?: string;
         is_production?: boolean;
     };
-    available_payment_methods?: Array<{
-        code: string;
-        name: string;
-        type?: string;
-        is_manual?: boolean;
-        logo_url?: string | null;
-        description?: string | null;
-    }>;
+    available_payment_methods?: PaymentMethodModalItem[];
 }
 
 function PaymentContent({ order, midtrans, available_payment_methods = [] }: PaymentProps) {
@@ -1627,82 +1620,19 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                 )}
             </div>
 
-            <Dialog open={showChangeMethodModal} onOpenChange={setShowChangeMethodModal}>
-                <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col p-0 overflow-hidden">
-                    <DialogHeader className="px-5 py-4 border-b border-border/80">
-                        <DialogTitle className="text-base font-bold">
-                            {isEn ? 'Payment Method' : 'Metode Pembayaran'}
-                        </DialogTitle>
-                        <DialogDescription className="text-xs">
-                            {isEn ? 'Choose your preferred payment method.' : 'Pilih metode pembayaran yang ingin Anda gunakan.'}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="p-4 overflow-y-auto space-y-2.5">
-                            {available_payment_methods.map((pm) => {
-                                const isSelected = pm.code === order.payment_method;
-                                const isLoadingThis = changingMethodCode === pm.code;
-                                const isManualPm = Boolean(pm.is_manual || pm.type === 'manual');
-                                return (
-                                    <div
-                                        key={pm.code}
-                                        onClick={() => {
-                                            if (!isSelected && changingMethodCode === null) {
-                                                handleChangePaymentMethod(pm.code);
-                                            }
-                                        }}
-                                        className={`rounded-md p-3 flex items-center justify-between gap-2.5 transition select-none ${
-                                            isSelected
-                                                ? 'border-2 border-[#4A070B] dark:border-[#E8D0BA] bg-[#4A070B]/5 dark:bg-[#E8D0BA]/5 cursor-default'
-                                                : changingMethodCode !== null
-                                                  ? 'border border-border/80 bg-background/50 opacity-60 cursor-wait'
-                                                  : 'border border-border/80 hover:border-border bg-background/50 cursor-pointer'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                            {pm.logo_url && (
-                                                <div className="w-12 h-7 rounded border border-border/60 bg-white dark:bg-muted p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                                                    <img
-                                                        src={pm.logo_url}
-                                                        alt={pm.name}
-                                                        className="max-h-full max-w-full object-contain"
-                                                    />
-                                                </div>
-                                            )}
-                                            <div className="min-w-0">
-                                                <div className="flex items-center gap-1.5 flex-wrap">
-                                                    <span className="text-xs font-bold text-foreground block truncate">
-                                                        {pm.name}
-                                                    </span>
-                                                    {isManualPm ? (
-                                                        <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 shrink-0">
-                                                            {isEn ? 'Manual' : 'Konfirmasi Manual'}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-sm bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
-                                                            {isEn ? 'Automatic' : 'Otomatis'}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                {pm.description && (
-                                                    <span className="text-[10.5px] text-muted-foreground block truncate">
-                                                        {pm.description}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                        {isLoadingThis ? (
-                                            <Loader2 className="w-4 h-4 animate-spin text-[#4A070B] dark:text-[#E8D0BA] shrink-0" />
-                                        ) : (
-                                            <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-[#4A070B] dark:border-[#E8D0BA]' : 'border-muted-foreground/40'}`}>
-                                                {isSelected && <div className="w-2 h-2 rounded-full bg-[#4A070B] dark:bg-[#E8D0BA]" />}
-                                            </div>
-                                        )}
-                                    </div>
-                                );
-                            })}
-                        </div>
-                </DialogContent>
-            </Dialog>
+            <PaymentMethodModal
+                open={showChangeMethodModal}
+                onOpenChange={setShowChangeMethodModal}
+                methods={available_payment_methods}
+                selectedId={order.payment_method}
+                onSelect={(code) => {
+                    if (code !== order.payment_method) {
+                        handleChangePaymentMethod(code);
+                    }
+                }}
+                loadingId={changingMethodCode}
+                isEn={isEn}
+            />
         </Layout>
     );
 }

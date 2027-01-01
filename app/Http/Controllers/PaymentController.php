@@ -116,6 +116,15 @@ class PaymentController extends Controller
                 ? PaymentMethod::where('is_active', true)
                     ->orderBy('id')
                     ->get()
+                    ->map(fn (PaymentMethod $pm) => [
+                        'id' => $pm->code,
+                        'code' => $pm->code,
+                        'name' => $pm->name,
+                        'type' => $pm->type,
+                        'is_manual' => $pm->is_manual,
+                        'icon' => $pm->icon,
+                        'description' => $pm->description,
+                    ])
                 : [],
         ]);
     }
