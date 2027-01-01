@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\OrderPaid;
 use App\Models\Order;
+use App\Models\Setting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -18,8 +19,24 @@ class MidtransPaymentService
 
     public function __construct()
     {
-        $this->serverKey = (string) config('services.midtrans.server_key', '');
-        $isProduction = filter_var(config('services.midtrans.is_production', false), FILTER_VALIDATE_BOOLEAN);
+        $dbServerKey = '';
+        $dbMode = '';
+
+        try {
+            $dbServerKey = (string) (Setting::where('key', 'rajaongkir_payment_key')->value('value') ?? '');
+            $dbMode = (string) (Setting::where('key', 'rajaongkir_payment_mode')->value('value') ?? '');
+        } catch (\Throwable) {
+            // Fallback to config if settings table is unavailable (e.g. during migrations)
+        }
+
+        $this->serverKey = $dbServerKey !== ''
+            ? $dbServerKey
+            : (string) config('services.midtrans.server_key', '');
+
+        $isProduction = $dbMode !== ''
+            ? $dbMode === 'production'
+            : filter_var(config('services.midtrans.is_production', false), FILTER_VALIDATE_BOOLEAN);
+
         $this->baseUrl = $isProduction
             ? 'https://api.midtrans.com'
             : 'https://api.sandbox.midtrans.com';

@@ -383,6 +383,34 @@ export default function SettingsIndex({
                                     )}
                                 </div>
 
+                                {/* Midtrans Server Key */}
+                                <div className="space-y-1.5">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-semibold text-foreground">Midtrans Server Key</label>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPaymentKey(!showPaymentKey)}
+                                            className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer select-none"
+                                        >
+                                            {showPaymentKey ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                                            <span>{showPaymentKey ? 'Sembunyikan' : 'Lihat'}</span>
+                                        </button>
+                                    </div>
+                                    <Input
+                                        type={showPaymentKey ? 'text' : 'password'}
+                                        value={data.rajaongkir_payment_key}
+                                        onChange={(e) => setData('rajaongkir_payment_key', e.target.value)}
+                                        placeholder="SB-Mid-server-... atau Mid-server-..."
+                                        className="h-10 text-xs font-mono"
+                                    />
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Server Key dari Midtrans Dashboard (otomatis diprioritaskan di atas .env).
+                                    </p>
+                                    {errors.rajaongkir_payment_key && (
+                                        <p className="text-xs text-destructive">{errors.rajaongkir_payment_key}</p>
+                                    )}
+                                </div>
+
                             </CardContent>
                         </Card>
                     </div>
