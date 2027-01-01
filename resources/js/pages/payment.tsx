@@ -1339,7 +1339,61 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                                 {isEn ? 'Payment Instructions' : 'Cara Pembayaran'}
                             </p>
                             <div className="divide-y divide-border/60">
-                                {isQris ? (
+                                {isCreditCard ? (
+                                    <div className="p-4 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                                        {isEn ? (
+                                            <ol className="list-decimal list-inside space-y-1.5">
+                                                <li>Enter your 16-digit Visa, Mastercard, or JCB card number, expiry date, and CVV.</li>
+                                                <li>Click <strong>Pay with Credit Card</strong>.</li>
+                                                <li>Complete the 3D Secure OTP verification from your issuing bank.</li>
+                                                <li>Your order status will update automatically once payment succeeds.</li>
+                                            </ol>
+                                        ) : (
+                                            <ol className="list-decimal list-inside space-y-1.5">
+                                                <li>Masukkan 16 digit nomor kartu Visa, Mastercard, atau JCB, masa berlaku, dan kode CVV.</li>
+                                                <li>Klik tombol <strong>Bayar dengan Kartu Kredit</strong>.</li>
+                                                <li>Selesaikan verifikasi OTP 3D Secure dari bank penerbit kartu Anda.</li>
+                                                <li>Status pesanan akan diperbarui otomatis setelah pembayaran berhasil.</li>
+                                            </ol>
+                                        )}
+                                    </div>
+                                ) : isEwallet ? (
+                                    <div className="p-4 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                                        {isEn ? (
+                                            <ol className="list-decimal list-inside space-y-1.5">
+                                                <li>Click the <strong>Pay with {methodDisplayName}</strong> button above.</li>
+                                                <li>You will be directed to the {methodDisplayName} app or QR payment page.</li>
+                                                <li>Confirm the total amount and enter your PIN to complete payment.</li>
+                                                <li>Return to this page; your order will update automatically.</li>
+                                            </ol>
+                                        ) : (
+                                            <ol className="list-decimal list-inside space-y-1.5">
+                                                <li>Klik tombol <strong>Bayar dengan {methodDisplayName}</strong> di atas.</li>
+                                                <li>Anda akan diarahkan ke aplikasi {methodDisplayName} atau halaman QR pembayaran.</li>
+                                                <li>Periksa total tagihan lalu masukkan PIN untuk menyelesaikan pembayaran.</li>
+                                                <li>Kembali ke halaman ini, status pesanan akan diperbarui otomatis.</li>
+                                            </ol>
+                                        )}
+                                    </div>
+                                ) : isCstore ? (
+                                    <div className="p-4 text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                                        {isEn ? (
+                                            <ol className="list-decimal list-inside space-y-1.5">
+                                                <li>Visit the nearest <strong>{methodDisplayName}</strong> store before the payment deadline.</li>
+                                                <li>Inform the cashier that you want to pay a <strong>Midtrans / Merchant</strong> bill.</li>
+                                                <li>Provide your Payment Code: <strong className="text-foreground font-mono">{order.payment_code}</strong>.</li>
+                                                <li>Pay the exact amount of <strong className="text-foreground">{order.total_amount_formatted}</strong> and keep the receipt.</li>
+                                            </ol>
+                                        ) : (
+                                            <ol className="list-decimal list-inside space-y-1.5">
+                                                <li>Kunjungi gerai <strong>{methodDisplayName}</strong> terdekat sebelum batas waktu berakhir.</li>
+                                                <li>Sampaikan kepada kasir bahwa Anda ingin melakukan pembayaran <strong>Midtrans / Merchant</strong>.</li>
+                                                <li>Tunjukkan Kode Pembayaran: <strong className="text-foreground font-mono">{order.payment_code}</strong>.</li>
+                                                <li>Bayar sesuai nominal <strong className="text-foreground">{order.total_amount_formatted}</strong> dan simpan struk sebagai bukti.</li>
+                                            </ol>
+                                        )}
+                                    </div>
+                                ) : isQris ? (
                                     <>
                                         {/* QRIS: E-Wallet */}
                                         <div>
