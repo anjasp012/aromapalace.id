@@ -37,6 +37,11 @@ class MidtransPaymentService
             ? $dbMode === 'production'
             : filter_var(config('services.midtrans.is_production', false), FILTER_VALIDATE_BOOLEAN);
 
+        \Midtrans\Config::$serverKey = $this->serverKey;
+        \Midtrans\Config::$isProduction = $isProduction;
+        \Midtrans\Config::$isSanitized = true;
+        \Midtrans\Config::$is3ds = true;
+
         $this->baseUrl = $isProduction
             ? 'https://api.midtrans.com'
             : 'https://api.sandbox.midtrans.com';
@@ -364,6 +369,22 @@ class MidtransPaymentService
                 'message' => $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Parse and verify incoming Midtrans notification using official Midtrans SDK.
+     *
+     * @return array<string, mixed>
+     */
+    public function parseNotification(): array
+    {
+        $notification = new \Midtrans\Notification;
+
+        return [
+            'order_id' => (string) ($notification->order_id ?? ''),
+            'transaction_status' => (string) ($notification->transaction_status ?? ''),
+            'fraud_status' => (string) ($notification->fraud_status ?? ''),
+        ];
     }
 
     /**

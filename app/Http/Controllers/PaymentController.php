@@ -277,27 +277,25 @@ class PaymentController extends Controller
     }
 
     /**
-     * Handle Midtrans HTTP Notification webhook.
+     * Handle Midtrans HTTP Notification webhook using official Midtrans SDK.
      */
     public function midtransCallback(Request $request): JsonResponse
     {
-        $payload = $request->all();
-        if (! $this->midtransPaymentService->verifyWebhookSignature($payload)) {
-            Log::warning('Midtrans webhook signature verification failed', [
-                'order_id' => $payload['order_id'] ?? null,
-                'status_code' => $payload['status_code'] ?? null,
-                'gross_amount' => $payload['gross_amount'] ?? null,
-                'received_sig_prefix' => substr((string) ($payload['signature_key'] ?? ''), 0, 12),
+        try {
+            $payload = $this->midtransPaymentService->parseNotification();
+            $result = $this->midtransPaymentService->handleCallback($payload);
+
+            return response()->json($result, ($result['success'] ?? false) ? 200 : 400);
+        } catch (\Throwable $e) {
+            Log::warning('Midtrans webhook notification failed', [
+                'order_id' => $request->input('order_id'),
+                'error' => $e->getMessage(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid signature.',
+                'message' => 'Invalid notification.',
             ], 401);
         }
-
-        $result = $this->midtransPaymentService->handleCallback($payload);
-
-        return response()->json($result, ($result['success'] ?? false) ? 200 : 400);
     }
 }
