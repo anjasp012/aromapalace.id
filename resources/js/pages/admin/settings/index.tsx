@@ -47,6 +47,7 @@ export default function SettingsIndex({
         // Integrasi Payment Gateway (RajaOngkir / Komerce Collaborator)
         rajaongkir_payment_mode: settings.rajaongkir_payment_mode || 'sandbox',
         rajaongkir_payment_key: settings.rajaongkir_payment_key || '',
+        midtrans_client_key: settings.midtrans_client_key || '',
         rajaongkir_callback_api_key: settings.rajaongkir_callback_api_key || '',
         rajaongkir_callback_url: settings.rajaongkir_callback_url || '',
 
@@ -408,6 +409,24 @@ export default function SettingsIndex({
                                     </p>
                                     {errors.rajaongkir_payment_key && (
                                         <p className="text-xs text-destructive">{errors.rajaongkir_payment_key}</p>
+                                    )}
+                                </div>
+
+                                {/* Midtrans Client Key */}
+                                <div className="space-y-1.5">
+                                    <label className="text-xs font-semibold text-foreground">Midtrans Client Key</label>
+                                    <Input
+                                        type="text"
+                                        value={data.midtrans_client_key}
+                                        onChange={(e) => setData('midtrans_client_key', e.target.value)}
+                                        placeholder="SB-Mid-client-... atau Mid-client-..."
+                                        className="h-10 text-xs font-mono"
+                                    />
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Client Key dari Midtrans Dashboard untuk tokenisasi Kartu Kredit 3DS.
+                                    </p>
+                                    {errors.midtrans_client_key && (
+                                        <p className="text-xs text-destructive">{errors.midtrans_client_key}</p>
                                     )}
                                 </div>
 

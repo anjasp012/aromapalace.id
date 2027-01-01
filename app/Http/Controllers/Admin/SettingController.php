@@ -101,6 +101,7 @@ class SettingController extends Controller
             'rajaongkir_shipping_origin' => ['nullable', 'integer'],
             'rajaongkir_payment_mode' => ['nullable', 'string', 'in:sandbox,production'],
             'rajaongkir_payment_key' => ['nullable', 'string', 'max:500'],
+            'midtrans_client_key' => ['nullable', 'string', 'max:500'],
             'rajaongkir_callback_url' => ['nullable', 'string', 'max:500'],
             'rajaongkir_callback_api_key' => ['nullable', 'string', 'max:500'],
 
@@ -169,6 +170,7 @@ class SettingController extends Controller
             'rajaongkir_shipping_origin' => ['group' => 'payment_gateway', 'type' => 'integer'],
             'rajaongkir_payment_mode' => ['group' => 'payment_gateway', 'type' => 'string'],
             'rajaongkir_payment_key' => ['group' => 'payment_gateway', 'type' => 'string'],
+            'midtrans_client_key' => ['group' => 'payment_gateway', 'type' => 'string'],
             'rajaongkir_callback_url' => ['group' => 'payment_gateway', 'type' => 'string'],
             'rajaongkir_callback_api_key' => ['group' => 'payment_gateway', 'type' => 'string'],
             'app_min_version' => ['group' => 'app_update', 'type' => 'string'],
