@@ -185,7 +185,7 @@ Route::any('/admin/{path?}', function (Request $request, ?string $path = null) {
 
 use App\Http\Controllers\KurirAPIController;
 
-Route::post('/doku/callback', [PaymentController::class, 'dokuCallback'])->name('doku.callback');
+Route::post('/midtrans/callback', [PaymentController::class, 'midtransCallback'])->name('midtrans.callback');
 
 Route::get('/kurirAPI/provinces', [KurirAPIController::class, 'provinces']);
 Route::get('/kurirAPI/cities/{province_id}', [KurirAPIController::class, 'cities']);

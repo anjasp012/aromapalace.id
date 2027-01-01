@@ -665,7 +665,7 @@ export default function AdminPaymentMethodsIndex({
                     <DialogHeader>
                         <div className="flex items-center gap-2 text-[#4A070B] dark:text-[#E8D0BA] mb-1">
                             <RefreshCw className="size-5" />
-                            <DialogTitle className="text-lg font-bold">Sinkronisasi Gateway DOKU</DialogTitle>
+                            <DialogTitle className="text-lg font-bold">Sinkronisasi Gateway Midtrans</DialogTitle>
                         </div>
                         <DialogDescription className="text-xs">
                             Mengambil daftar kanal metode pembayaran resmi langsung dari RajaOngkir Payment API.
@@ -696,7 +696,7 @@ export default function AdminPaymentMethodsIndex({
                                         <span>{syncPreview.total} Metode Siap Ditambahkan</span>
                                     </div>
                                     <p className="text-[11px] leading-relaxed">
-                                        Semua metode pembayaran dari gateway DOKU belum ada di database. Klik tombol di bawah untuk menyimpannya.
+                                        Semua metode pembayaran dari gateway Midtrans belum ada di database. Klik tombol di bawah untuk menyimpannya.
                                     </p>
                                 </div>
                             )}

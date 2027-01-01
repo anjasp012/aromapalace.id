@@ -63,7 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/webhooks/*',
             'api/device-tokens',
             'api/device-tokens/*',
-            'doku/callback',
+            'midtrans/callback',
         ]);
 
         $middleware->web(append: [

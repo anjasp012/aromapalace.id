@@ -7,7 +7,7 @@ use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Services\FirebaseNotificationService;
 use App\Services\OrderService;
-use App\Services\DokuPaymentService;
+use App\Services\MidtransPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +20,7 @@ use Inertia\Response;
 class PaymentController extends Controller
 {
     public function __construct(
-        protected DokuPaymentService $dokuPaymentService
+        protected MidtransPaymentService $midtransPaymentService
     ) {}
 
     /**
@@ -171,8 +171,8 @@ class PaymentController extends Controller
                 app(OrderService::class)->cancelOrder($orderModel, 'Batas waktu pembayaran telah berakhir.');
                 $orderModel->refresh();
             } else {
-                // Query status from DOKU
-                $statusRes = $this->dokuPaymentService->getPaymentStatus($orderModel->order_number);
+                // Query status from Midtrans
+                $statusRes = $this->midtransPaymentService->getPaymentStatus($orderModel->order_number);
                 $status = strtolower((string) ($statusRes['data']['status'] ?? ''));
 
                 if (in_array($status, ['completed', 'paid', 'success'], true)) {
@@ -194,7 +194,7 @@ class PaymentController extends Controller
                     });
                     $orderModel->refresh();
                 } elseif (in_array($status, ['canceled', 'expired', 'failed'], true)) {
-                    app(OrderService::class)->cancelOrder($orderModel, 'Dibatalkan oleh gateway DOKU.');
+                    app(OrderService::class)->cancelOrder($orderModel, 'Dibatalkan oleh gateway Midtrans.');
                     $orderModel->refresh();
                 }
             }
@@ -277,24 +277,14 @@ class PaymentController extends Controller
     }
 
     /**
-     * Handle DOKU HTTP Notification webhook.
+     * Handle Midtrans HTTP Notification webhook.
      */
-    public function dokuCallback(Request $request): JsonResponse
+    public function midtransCallback(Request $request): JsonResponse
     {
-        $rawBody = $request->getContent();
-        $isValid = $this->dokuPaymentService->verifyWebhookSignature(
-            rawBody: $rawBody,
-            signatureHeader: $request->header('Signature'),
-            clientIdHeader: $request->header('Client-Id'),
-            requestIdHeader: $request->header('Request-Id'),
-            timestampHeader: $request->header('Request-Timestamp'),
-            requestTarget: '/doku/callback'
-        );
-
-        if (! $isValid) {
-            Log::warning('DOKU webhook signature verification failed', [
-                'client_id' => $request->header('Client-Id'),
-                'request_id' => $request->header('Request-Id'),
+        $payload = $request->all();
+        if (! $this->midtransPaymentService->verifyWebhookSignature($payload)) {
+            Log::warning('Midtrans webhook signature verification failed', [
+                'order_id' => $payload['order_id'] ?? null,
             ]);
 
             return response()->json([
@@ -303,15 +293,7 @@ class PaymentController extends Controller
             ], 401);
         }
 
-        $payload = json_decode($rawBody, true);
-        if (! is_array($payload)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid JSON payload.',
-            ], 400);
-        }
-
-        $result = $this->dokuPaymentService->handleCallback($payload);
+        $result = $this->midtransPaymentService->handleCallback($payload);
 
         return response()->json($result, ($result['success'] ?? false) ? 200 : 400);
     }
