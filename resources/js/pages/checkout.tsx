@@ -1043,7 +1043,9 @@ export default function CheckoutPage({
         return [selected, ...activePaymentMethods.filter((pm) => pm.id !== data.payment_method)];
     }, [data.payment_method, activePaymentMethods]);
 
-    const displayedPayments = showAllPayments ? sortedPayments : sortedPayments.slice(0, 4);
+    const firstFour = sortedPayments.slice(0, 4);
+    const selectedOutside = sortedPayments.find((pm) => pm.id === data.payment_method && !firstFour.some((f) => f.id === pm.id));
+    const displayedPayments = selectedOutside ? [selectedOutside, ...firstFour.slice(0, 3)] : firstFour;
     const totalItemsCount = items?.length ?? 0;
 
     return (
@@ -1591,10 +1593,10 @@ export default function CheckoutPage({
                                     </h2>
                                     <button
                                         type="button"
-                                        onClick={() => setShowAllPayments(!showAllPayments)}
+                                        onClick={() => setShowAllPayments(true)}
                                         className="text-xs font-semibold text-[#4A070B] dark:text-[#E8D0BA] flex items-center gap-0.5 cursor-pointer"
                                     >
-                                        {showAllPayments ? t('checkout.hide_payment') : t('checkout.see_all_payment')}
+                                        {t('checkout.see_all_payment')}
                                     </button>
                                 </div>
 
@@ -2228,6 +2230,77 @@ export default function CheckoutPage({
                 }}
                 subtotal={numNetSubtotal}
             />
+            {/* Modal: Semua Metode Pembayaran */}
+            <Dialog open={showAllPayments} onOpenChange={setShowAllPayments}>
+                <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col p-0 overflow-hidden">
+                    <DialogHeader className="px-5 py-4 border-b border-border/80">
+                        <DialogTitle className="text-base font-bold">{t('checkout.payment_method')}</DialogTitle>
+                        <DialogDescription className="text-xs">
+                            {isEn ? 'Choose your preferred payment method.' : 'Pilih metode pembayaran yang ingin Anda gunakan.'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-4 overflow-y-auto space-y-2.5">
+                        {sortedPayments.map((pm) => {
+                            const isSelected = data.payment_method === pm.id;
+                            return (
+                                <div
+                                    key={pm.id}
+                                    onClick={() => {
+                                        setData('payment_method', pm.id);
+                                        setShowAllPayments(false);
+                                    }}
+                                    className={`rounded-md p-3 flex items-center justify-between gap-2.5 cursor-pointer transition select-none ${isSelected
+                                        ? 'border-2 border-[#4A070B] dark:border-[#E8D0BA] bg-[#4A070B]/5 dark:bg-[#E8D0BA]/5'
+                                        : 'border border-border/80 hover:border-border bg-background/50'
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        {isPaymentIconImage(pm.icon) ? (
+                                            <div className="w-12 h-7 rounded border border-border/60 bg-white dark:bg-muted p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                                                <img
+                                                    src={formatPaymentImageUrl(pm.icon!)}
+                                                    alt={pm.name}
+                                                    className="max-h-full max-w-full object-contain"
+                                                />
+                                            </div>
+                                        ) : null}
+                                        <span
+                                            style={{ display: isPaymentIconImage(pm.icon) ? 'none' : 'inline-flex' }}
+                                            className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-sm shrink-0 tracking-tight ${pm.logoStyle}`}
+                                        >
+                                            {pm.logo}
+                                        </span>
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span className="text-xs font-bold text-foreground block truncate">
+                                                    {pm.name}
+                                                </span>
+                                                {pm.is_manual ? (
+                                                    <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                                        {isEn ? 'Manual' : 'Konfirmasi Manual'}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-sm bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
+                                                        {isEn ? 'Automatic' : 'Otomatis'}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {pm.description && (
+                                                <span className="text-[10.5px] text-muted-foreground block truncate">
+                                                    {pm.description}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-[#4A070B] dark:border-[#E8D0BA]' : 'border-muted-foreground/40'}`}>
+                                        {isSelected && <div className="w-2 h-2 rounded-full bg-[#4A070B] dark:bg-[#E8D0BA]" />}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </Layout>
     );
 }
