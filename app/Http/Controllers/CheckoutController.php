@@ -729,15 +729,9 @@ class CheckoutController extends Controller
                     $resolvedType = 'cc';
                     $resolvedChannel = 'CREDIT_CARD';
                     $paymentChannel = 'Kartu Kredit / Debit';
-                } elseif (str_contains($cleanMethod, 'ewallet') || in_array($cleanMethod, ['ovo', 'dana', 'shopeepay', 'linkaja'], true)) {
+                } elseif (str_contains($cleanMethod, 'ewallet') || in_array($cleanMethod, ['gopay', 'shopeepay'], true)) {
                     $resolvedType = 'ewallet';
-                    $resolvedChannel = match (true) {
-                        str_contains($cleanMethod, 'ovo') => 'OVO',
-                        str_contains($cleanMethod, 'dana') => 'DANA',
-                        str_contains($cleanMethod, 'shopeepay') => 'SHOPEEPAY',
-                        str_contains($cleanMethod, 'linkaja') => 'LINKAJA',
-                        default => 'OVO',
-                    };
+                    $resolvedChannel = str_contains($cleanMethod, 'shopeepay') ? 'SHOPEEPAY' : 'GOPAY';
                     $paymentChannel = $resolvedChannel;
                 } elseif (str_contains($cleanMethod, 'alfamart') || str_contains($cleanMethod, 'indomaret') || str_contains($cleanMethod, 'cstore')) {
                     $resolvedType = 'cstore';
