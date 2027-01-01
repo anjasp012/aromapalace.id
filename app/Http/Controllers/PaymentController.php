@@ -285,6 +285,9 @@ class PaymentController extends Controller
         if (! $this->midtransPaymentService->verifyWebhookSignature($payload)) {
             Log::warning('Midtrans webhook signature verification failed', [
                 'order_id' => $payload['order_id'] ?? null,
+                'status_code' => $payload['status_code'] ?? null,
+                'gross_amount' => $payload['gross_amount'] ?? null,
+                'gross_amount_type' => gettype($payload['gross_amount'] ?? null),
             ]);
 
             return response()->json([
