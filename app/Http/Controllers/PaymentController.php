@@ -315,6 +315,10 @@ class PaymentController extends Controller
         }
 
         if ($pm->is_manual) {
+            if (! $orderModel->is_manual) {
+                $this->midtransPaymentService->expireTransaction($orderModel->order_number);
+            }
+
             $orderModel->update([
                 'payment_method' => $pm->code,
                 'payment_channel' => $pm->name,
@@ -351,7 +355,9 @@ class PaymentController extends Controller
             $paymentChannel = "{$resolvedChannel} Virtual Account";
         }
 
-        $baseOrderNumber = preg_replace('/-R\d+$/', '', $orderModel->order_number);
+        $oldOrderNumber = $orderModel->order_number;
+        $wasManual = (bool) $orderModel->is_manual;
+        $baseOrderNumber = preg_replace('/-R\d+$/', '', $oldOrderNumber);
         $newOrderNumber = $baseOrderNumber.'-R'.random_int(10, 99);
 
         $res = $this->midtransPaymentService->createPayment(
@@ -370,6 +376,9 @@ class PaymentController extends Controller
         }
 
         $pData = $res['data'];
+        if (! $wasManual) {
+            $this->midtransPaymentService->expireTransaction($oldOrderNumber);
+        }
         $paymentCode = ($pData['va_number'] ?? null)
             ?: (($pData['qr_string'] ?? null)
             ?: (($pData['payment_link'] ?? null)

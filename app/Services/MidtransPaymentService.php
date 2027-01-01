@@ -494,6 +494,28 @@ class MidtransPaymentService
     }
 
     /**
+     * Expire a pending transaction in Midtrans.
+     */
+    public function expireTransaction(string $orderNumber): void
+    {
+        if ($this->serverKey === '' || $orderNumber === '') {
+            return;
+        }
+
+        try {
+            Http::timeout(10)
+                ->withBasicAuth($this->serverKey, '')
+                ->acceptJson()
+                ->post($this->baseUrl.'/v2/'.urlencode($orderNumber).'/expire');
+        } catch (\Throwable $e) {
+            Log::warning('Midtrans expireTransaction failed', [
+                'order' => $orderNumber,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
      * Parse and verify incoming Midtrans notification using official Midtrans SDK.
      *
      * @return array<string, mixed>
