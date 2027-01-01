@@ -1643,38 +1643,65 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
                         </div>
                         <div className="max-h-[60vh] overflow-y-auto p-4 space-y-2">
                             {available_payment_methods.map((pm) => {
-                                const isCurrent = pm.code === order.payment_method;
+                                const isSelected = pm.code === order.payment_method;
                                 const isLoadingThis = changingMethodCode === pm.code;
+                                const isManualPm = Boolean(pm.is_manual || pm.type === 'manual');
                                 return (
-                                    <button
+                                    <div
                                         key={pm.code}
-                                        type="button"
-                                        disabled={isCurrent || changingMethodCode !== null}
-                                        onClick={() => handleChangePaymentMethod(pm.code)}
-                                        className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition cursor-pointer disabled:opacity-60 ${isCurrent
-                                                ? 'border-[#4A070B] bg-[#4A070B]/5'
-                                                : 'border-border hover:bg-muted/50'
-                                            }`}
+                                        onClick={() => {
+                                            if (!isSelected && changingMethodCode === null) {
+                                                handleChangePaymentMethod(pm.code);
+                                            }
+                                        }}
+                                        className={`rounded-md p-3 flex items-center justify-between gap-2.5 transition select-none ${
+                                            isSelected
+                                                ? 'border-2 border-[#4A070B] dark:border-[#E8D0BA] bg-[#4A070B]/5 dark:bg-[#E8D0BA]/5 cursor-default'
+                                                : changingMethodCode !== null
+                                                  ? 'border border-border/80 bg-background/50 opacity-60 cursor-wait'
+                                                  : 'border border-border/80 hover:border-border bg-background/50 cursor-pointer'
+                                        }`}
                                     >
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            {pm.logo_url ? (
-                                                <img src={pm.logo_url} alt={pm.name} className="h-6 w-12 object-contain shrink-0" />
-                                            ) : null}
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            {pm.logo_url && (
+                                                <div className="w-12 h-7 rounded border border-border/60 bg-white dark:bg-muted p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                                                    <img
+                                                        src={pm.logo_url}
+                                                        alt={pm.name}
+                                                        className="max-h-full max-w-full object-contain"
+                                                    />
+                                                </div>
+                                            )}
                                             <div className="min-w-0">
-                                                <div className="text-xs font-semibold text-foreground truncate">{pm.name}</div>
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="text-xs font-bold text-foreground block truncate">
+                                                        {pm.name}
+                                                    </span>
+                                                    {isManualPm ? (
+                                                        <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                                                            {isEn ? 'Manual' : 'Konfirmasi Manual'}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-sm bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
+                                                            {isEn ? 'Automatic' : 'Otomatis'}
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 {pm.description && (
-                                                    <div className="text-[11px] text-muted-foreground truncate">{pm.description}</div>
+                                                    <span className="text-[10.5px] text-muted-foreground block truncate">
+                                                        {pm.description}
+                                                    </span>
                                                 )}
                                             </div>
                                         </div>
-                                        <span className="text-[11px] font-semibold shrink-0 text-[#4A070B] dark:text-[#E8D0BA]">
-                                            {isLoadingThis
-                                                ? (isEn ? 'Saving...' : 'Memproses...')
-                                                : isCurrent
-                                                    ? (isEn ? 'Active' : 'Dipilih')
-                                                    : (isEn ? 'Select' : 'Pilih')}
-                                        </span>
-                                    </button>
+                                        {isLoadingThis ? (
+                                            <Loader2 className="w-4 h-4 animate-spin text-[#4A070B] dark:text-[#E8D0BA] shrink-0" />
+                                        ) : (
+                                            <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-[#4A070B] dark:border-[#E8D0BA]' : 'border-muted-foreground/40'}`}>
+                                                {isSelected && <div className="w-2 h-2 rounded-full bg-[#4A070B] dark:bg-[#E8D0BA]" />}
+                                            </div>
+                                        )}
+                                    </div>
                                 );
                             })}
                         </div>
