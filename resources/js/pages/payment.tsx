@@ -100,7 +100,7 @@ function PaymentContent({ order, midtrans, available_payment_methods = [] }: Pay
         if (!isCreditCard || isPaid || isCanceled || !midtrans?.client_key) {
             return;
         }
-        const scriptId = 'midtrans-new-3ds-script';
+        const scriptId = 'midtrans-script';
         if (document.getElementById(scriptId)) {
             return;
         }
