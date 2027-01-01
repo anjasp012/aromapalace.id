@@ -29,9 +29,9 @@ class MidtransPaymentService
             // Fallback to config if settings table is unavailable (e.g. during migrations)
         }
 
-        $this->serverKey = $dbServerKey !== ''
+        $this->serverKey = trim($dbServerKey !== ''
             ? $dbServerKey
-            : (string) config('services.midtrans.server_key', '');
+            : (string) config('services.midtrans.server_key', ''));
 
         $isProduction = $dbMode !== ''
             ? $dbMode === 'production'
@@ -383,8 +383,14 @@ class MidtransPaymentService
         }
 
         $expected = hash('sha512', $orderId.$statusCode.$grossAmount.$this->serverKey);
+        if (hash_equals($expected, $signatureKey)) {
+            return true;
+        }
 
-        return hash_equals($expected, $signatureKey);
+        $formattedAmount = number_format((float) $grossAmount, 2, '.', '');
+        $expectedFormatted = hash('sha512', $orderId.$statusCode.$formattedAmount.$this->serverKey);
+
+        return hash_equals($expectedFormatted, $signatureKey);
     }
 
     /**
