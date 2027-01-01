@@ -376,7 +376,7 @@ class MidtransPaymentService
         $orderId = (string) ($payload['order_id'] ?? '');
         $statusCode = (string) ($payload['status_code'] ?? '');
         $grossAmount = (string) ($payload['gross_amount'] ?? '');
-        $signatureKey = (string) ($payload['signature_key'] ?? '');
+        $signatureKey = strtolower((string) ($payload['signature_key'] ?? ''));
 
         if ($orderId === '' || $statusCode === '' || $grossAmount === '' || $signatureKey === '') {
             return false;

@@ -287,7 +287,7 @@ class PaymentController extends Controller
                 'order_id' => $payload['order_id'] ?? null,
                 'status_code' => $payload['status_code'] ?? null,
                 'gross_amount' => $payload['gross_amount'] ?? null,
-                'gross_amount_type' => gettype($payload['gross_amount'] ?? null),
+                'received_sig_prefix' => substr((string) ($payload['signature_key'] ?? ''), 0, 12),
             ]);
 
             return response()->json([
