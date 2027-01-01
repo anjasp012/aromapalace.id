@@ -112,6 +112,11 @@ class PaymentController extends Controller
                 'client_key' => $this->midtransPaymentService->getClientKey(),
                 'is_production' => $this->midtransPaymentService->isProduction(),
             ],
+            'available_payment_methods' => ($orderModel->payment_status !== 'paid' && $orderModel->status !== 'dibatalkan' && $orderModel->status !== 'menunggu_konfirmasi')
+                ? PaymentMethod::where('is_active', true)
+                    ->orderBy('sort_order')
+                    ->get(['code', 'name', 'type', 'is_manual', 'logo_url', 'description'])
+                : [],
         ]);
     }
 
@@ -278,6 +283,111 @@ class PaymentController extends Controller
 
         return redirect()->route('payment.show', ['order' => $orderModel->order_number])
             ->with('success', 'Bukti transfer berhasil diunggah! Tim Aroma Palace akan memverifikasi pesanan Anda segera.');
+    }
+
+    /**
+     * Change payment method for an unpaid pending order.
+     */
+    public function changeMethod(Request $request, string $order): RedirectResponse
+    {
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', 'exists:payment_methods,code'],
+        ]);
+
+        $user = $request->user();
+        $orderModel = $user?->orders()->where('order_number', $order)->first();
+        if (! $orderModel) {
+            return redirect()->route('home')->with('error', 'Pesanan tidak ditemukan.');
+        }
+
+        if ($orderModel->payment_status === 'paid' || $orderModel->status === 'dibatalkan' || $orderModel->status === 'menunggu_konfirmasi') {
+            return redirect()->route('payment.show', ['order' => $orderModel->order_number])
+                ->with('error', 'Metode pembayaran tidak dapat diubah untuk pesanan ini.');
+        }
+
+        $pm = PaymentMethod::where('code', $validated['payment_method'])
+            ->where('is_active', true)
+            ->first();
+
+        if (! $pm) {
+            return redirect()->route('payment.show', ['order' => $orderModel->order_number])
+                ->with('error', 'Metode pembayaran tidak tersedia.');
+        }
+
+        if ($pm->is_manual) {
+            $orderModel->update([
+                'payment_method' => $pm->code,
+                'payment_channel' => $pm->name,
+                'payment_code' => $pm->account_number,
+                'payment_url' => null,
+                'is_manual' => true,
+            ]);
+
+            return redirect()->route('payment.show', ['order' => $orderModel->order_number])
+                ->with('success', 'Metode pembayaran berhasil diubah.');
+        }
+
+        $cleanMethod = strtolower($pm->code);
+        if (str_contains($cleanMethod, 'qris')) {
+            $resolvedType = 'qris';
+            $resolvedChannel = null;
+            $paymentChannel = 'QRIS Instant';
+        } elseif (str_contains($cleanMethod, 'credit_card') || str_ends_with($cleanMethod, '_cc') || $cleanMethod === 'cc') {
+            $resolvedType = 'cc';
+            $resolvedChannel = 'CREDIT_CARD';
+            $paymentChannel = 'Kartu Kredit / Debit';
+        } elseif (str_contains($cleanMethod, 'ewallet') || in_array($cleanMethod, ['gopay', 'shopeepay'], true)) {
+            $resolvedType = 'ewallet';
+            $resolvedChannel = str_contains($cleanMethod, 'shopeepay') ? 'SHOPEEPAY' : 'GOPAY';
+            $paymentChannel = $resolvedChannel;
+        } elseif (str_contains($cleanMethod, 'alfamart') || str_contains($cleanMethod, 'indomaret') || str_contains($cleanMethod, 'cstore')) {
+            $resolvedType = 'cstore';
+            $resolvedChannel = str_contains($cleanMethod, 'indomaret') ? 'INDOMARET' : 'ALFAMART';
+            $paymentChannel = $resolvedChannel === 'INDOMARET' ? 'Indomaret' : 'Alfamart';
+        } else {
+            $resolvedType = 'bank_transfer';
+            $rawBank = str_replace(['_va', 'va_', '_virtual_account', 'virtual_account_'], '', $cleanMethod);
+            $resolvedChannel = strtoupper($rawBank);
+            $paymentChannel = "{$resolvedChannel} Virtual Account";
+        }
+
+        $baseOrderNumber = preg_replace('/-R\d+$/', '', $orderModel->order_number);
+        $newOrderNumber = $baseOrderNumber.'-R'.random_int(10, 99);
+
+        $res = $this->midtransPaymentService->createPayment(
+            orderNumber: $newOrderNumber,
+            paymentType: $resolvedType,
+            channelCode: $resolvedChannel,
+            amount: (float) $orderModel->total_amount,
+            customerName: (string) ($orderModel->recipient_name ?: ($user->name ?? 'Customer')),
+            customerEmail: (string) ($user->email ?? 'customer@aromapalace.id'),
+            customerPhone: (string) ($orderModel->recipient_phone ?: ($user->phone ?? '08000000000')),
+        );
+
+        if (! ($res['success'] ?? false) || empty($res['data'])) {
+            return redirect()->route('payment.show', ['order' => $orderModel->order_number])
+                ->with('error', 'Gagal mengubah metode pembayaran: '.($res['message'] ?? 'Terjadi kesalahan.'));
+        }
+
+        $pData = $res['data'];
+        $paymentCode = ($pData['va_number'] ?? null)
+            ?: (($pData['qr_string'] ?? null)
+            ?: (($pData['payment_link'] ?? null)
+            ?: (($pData['payment_url'] ?? null)
+            ?: ($pData['payment_id'] ?? null))));
+
+        $orderModel->update([
+            'order_number' => $newOrderNumber,
+            'payment_method' => $pm->code,
+            'payment_channel' => $paymentChannel,
+            'payment_code' => $paymentCode,
+            'payment_url' => $pData['payment_url'] ?? null,
+            'payment_notes' => $pData['payment_id'] ?? null,
+            'is_manual' => false,
+        ]);
+
+        return redirect()->route('payment.show', ['order' => $newOrderNumber])
+            ->with('success', 'Metode pembayaran berhasil diubah.');
     }
 
     /**

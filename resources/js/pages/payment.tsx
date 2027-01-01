@@ -50,9 +50,17 @@ interface PaymentProps {
         client_key?: string;
         is_production?: boolean;
     };
+    available_payment_methods?: Array<{
+        code: string;
+        name: string;
+        type?: string;
+        is_manual?: boolean;
+        logo_url?: string | null;
+        description?: string | null;
+    }>;
 }
 
-function PaymentContent({ order, midtrans }: PaymentProps) {
+function PaymentContent({ order, midtrans, available_payment_methods = [] }: PaymentProps) {
     const { isEn } = useTranslation();
 
     const isManual = !!order.is_manual;
@@ -71,6 +79,22 @@ function PaymentContent({ order, midtrans }: PaymentProps) {
     const [ccLoading, setCcLoading] = useState(false);
     const [ccError, setCcError] = useState<string | null>(null);
     const [cc3dsUrl, setCc3dsUrl] = useState<string | null>(null);
+    const [showChangeMethodModal, setShowChangeMethodModal] = useState(false);
+    const [changingMethodCode, setChangingMethodCode] = useState<string | null>(null);
+
+    const handleChangePaymentMethod = (code: string) => {
+        setChangingMethodCode(code);
+        router.post(
+            `/payment/${order.order_number}/change-method`,
+            { payment_method: code },
+            {
+                onFinish: () => {
+                    setChangingMethodCode(null);
+                    setShowChangeMethodModal(false);
+                },
+            }
+        );
+    };
 
     useEffect(() => {
         if (!isCreditCard || isPaid || isCanceled || !midtrans?.client_key) {
@@ -1103,7 +1127,18 @@ function PaymentContent({ order, midtrans }: PaymentProps) {
                                 {/* Row: Method */}
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs text-muted-foreground">{isEn ? 'Payment Method' : 'Metode Pembayaran'}</span>
-                                    <span className="font-extrabold text-sm text-foreground">{methodDisplayName}</span>
+                                    <div className="flex items-center gap-2">
+                                        {!isPaid && !isCanceled && !isWaitingConfirmation && available_payment_methods.length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowChangeMethodModal(true)}
+                                                className="text-xs font-semibold text-[#4A070B] dark:text-[#E8D0BA] hover:underline cursor-pointer"
+                                            >
+                                                {isEn ? 'Change' : 'Ubah'}
+                                            </button>
+                                        )}
+                                        <span className="font-extrabold text-sm text-foreground">{methodDisplayName}</span>
+                                    </div>
                                 </div>
                                 <div className="border-t border-border/60" />
 
@@ -1508,11 +1543,76 @@ function PaymentContent({ order, midtrans }: PaymentProps) {
                     </div>
                 )}
             </div>
+
+            {showChangeMethodModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-card border border-border shadow-xl overflow-hidden">
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                            <h3 className="text-sm font-bold text-foreground">
+                                {isEn ? 'Change Payment Method' : 'Ubah Metode Pembayaran'}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowChangeMethodModal(false)}
+                                className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <div className="max-h-[60vh] overflow-y-auto p-4 space-y-2">
+                            {available_payment_methods.map((pm) => {
+                                const isCurrent = pm.code === order.payment_method;
+                                const isLoadingThis = changingMethodCode === pm.code;
+                                return (
+                                    <button
+                                        key={pm.code}
+                                        type="button"
+                                        disabled={isCurrent || changingMethodCode !== null}
+                                        onClick={() => handleChangePaymentMethod(pm.code)}
+                                        className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition cursor-pointer disabled:opacity-60 ${
+                                            isCurrent
+                                                ? 'border-[#4A070B] bg-[#4A070B]/5'
+                                                : 'border-border hover:bg-muted/50'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            {pm.logo_url ? (
+                                                <img src={pm.logo_url} alt={pm.name} className="h-6 w-12 object-contain shrink-0" />
+                                            ) : null}
+                                            <div className="min-w-0">
+                                                <div className="text-xs font-semibold text-foreground truncate">{pm.name}</div>
+                                                {pm.description && (
+                                                    <div className="text-[11px] text-muted-foreground truncate">{pm.description}</div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <span className="text-[11px] font-semibold shrink-0 text-[#4A070B] dark:text-[#E8D0BA]">
+                                            {isLoadingThis
+                                                ? (isEn ? 'Saving...' : 'Memproses...')
+                                                : isCurrent
+                                                  ? (isEn ? 'Active' : 'Dipilih')
+                                                  : (isEn ? 'Select' : 'Pilih')}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
         </Layout>
     );
 }
 
-export default function PaymentPage({ order, midtrans }: { order?: PaymentProps['order']; midtrans?: PaymentProps['midtrans'] }) {
+export default function PaymentPage({
+    order,
+    midtrans,
+    available_payment_methods,
+}: {
+    order?: PaymentProps['order'];
+    midtrans?: PaymentProps['midtrans'];
+    available_payment_methods?: PaymentProps['available_payment_methods'];
+}) {
     const { isEn } = useTranslation();
 
     if (!order) {
@@ -1532,5 +1632,5 @@ export default function PaymentPage({ order, midtrans }: { order?: PaymentProps[
         );
     }
 
-    return <PaymentContent order={order} midtrans={midtrans} />;
+    return <PaymentContent order={order} midtrans={midtrans} available_payment_methods={available_payment_methods} />;
 }
