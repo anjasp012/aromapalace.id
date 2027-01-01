@@ -383,56 +383,6 @@ export default function SettingsIndex({
                                     )}
                                 </div>
 
-                                {/* Payment API Key */}
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between">
-                                        <label className="text-xs font-semibold text-foreground">API Key Pembayaran (x-api-key)</label>
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowPaymentKey(!showPaymentKey)}
-                                            className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer select-none"
-                                        >
-                                            {showPaymentKey ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-                                            <span>{showPaymentKey ? 'Sembunyikan' : 'Lihat'}</span>
-                                        </button>
-                                    </div>
-                                    <Input
-                                        type={showPaymentKey ? 'text' : 'password'}
-                                        value={data.rajaongkir_payment_key}
-                                        onChange={(e) => setData('rajaongkir_payment_key', e.target.value)}
-                                        placeholder="Masukkan API Key Pembayaran..."
-                                        className="h-10 text-xs font-mono"
-                                    />
-                                    {errors.rajaongkir_payment_key && (
-                                        <p className="text-xs text-destructive">{errors.rajaongkir_payment_key}</p>
-                                    )}
-                                </div>
-
-                                {/* Callback API Key (Signature Secret) */}
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between">
-                                        <label className="text-xs font-semibold text-foreground">Callback API Key (Webhook Secret HMAC)</label>
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowCallbackKey(!showCallbackKey)}
-                                            className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer select-none"
-                                        >
-                                            {showCallbackKey ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-                                            <span>{showCallbackKey ? 'Sembunyikan' : 'Lihat'}</span>
-                                        </button>
-                                    </div>
-                                    <Input
-                                        type={showCallbackKey ? 'text' : 'password'}
-                                        value={data.rajaongkir_callback_api_key}
-                                        onChange={(e) => setData('rajaongkir_callback_api_key', e.target.value)}
-                                        placeholder="Secret key untuk verifikasi X-Callback-Api-Key..."
-                                        className="h-10 text-xs font-mono"
-                                    />
-                                    {errors.rajaongkir_callback_api_key && (
-                                        <p className="text-xs text-destructive">{errors.rajaongkir_callback_api_key}</p>
-                                    )}
-                                </div>
-
                             </CardContent>
                         </Card>
                     </div>

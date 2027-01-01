@@ -668,7 +668,7 @@ export default function AdminPaymentMethodsIndex({
                             <DialogTitle className="text-lg font-bold">Sinkronisasi Gateway Midtrans</DialogTitle>
                         </div>
                         <DialogDescription className="text-xs">
-                            Mengambil daftar kanal metode pembayaran resmi langsung dari RajaOngkir Payment API.
+                            Mengambil daftar kanal metode pembayaran resmi dari Midtrans Payment Gateway.
                         </DialogDescription>
                     </DialogHeader>
 
